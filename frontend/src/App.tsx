@@ -8,6 +8,10 @@ import { AdminLoginPage } from "./pages/AdminLoginPage";
 import { PublicInsightsPage } from "./pages/PublicInsightsPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { AnalyzeFeedbackPage } from "./pages/AnalyzeFeedbackPage";
+import { AdminReportingLayout } from "./components/AdminReportingLayout";
+import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { AdminPolicyInsightsPage } from "./pages/AdminPolicyInsightsPage";
+import { AdminFeedbackQueuePage } from "./pages/AdminFeedbackQueuePage";
 import "./App.css";
 
 function App() {
@@ -16,6 +20,12 @@ function App() {
       <Routes>
         {/* The admin login is a full-screen page, so it renders without the citizen sidebar layout. */}
         <Route path={paths.admin} element={<AdminLoginPage />} />
+        <Route element={<AdminReportingLayout />}>
+          <Route path="/admin" element={<Navigate replace to="/admin/dashboard" />} />
+          <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+          <Route path="/admin/insights" element={<AdminPolicyInsightsPage />} />
+          <Route path="/admin/feedback" element={<AdminFeedbackQueuePage />} />
+        </Route>
         <Route
           element={
             <Layout>

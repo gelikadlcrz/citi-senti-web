@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
 from app.routers.analysis import router as analysis_router
+from app.routers.admin_reporting import router as admin_reporting_router
 
 app = FastAPI(
     title="CITI-Senti API",
@@ -9,6 +10,7 @@ app = FastAPI(
 )
 
 app.include_router(analysis_router)
+app.include_router(admin_reporting_router)
 
 
 @app.get("/api/v1/health", tags=["Health"])

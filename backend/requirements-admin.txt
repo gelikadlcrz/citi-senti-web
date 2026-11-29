@@ -1,0 +1,3 @@
+-r requirements.txt
+pwdlib[argon2,bcrypt]>=0.2,<1
+python-dotenv>=1,<2
