@@ -1,3 +1,4 @@
+import { CompareTrendsPreview } from '../components/CompareTrendsPreview'
 import { useEffect, useState } from 'react'
 import { IconifyIcon } from '../components/IconifyIcon'
 import { AspectSentiments, Frequency, Legend, Panel, Stack, Stats, fmt, overall, total } from '../components/AdminReportWidgets'
@@ -5,6 +6,16 @@ import { PolicyExportDialog } from '../components/PolicyExportDialog'
 import { getOptions, getReport, initialFilters, ranges, sourceNames } from '../services/adminReporting'
 import type { Filters, Options, Range, Report } from '../services/adminReporting'
 export function AdminPolicyInsightsPage() {
+  const preview = import.meta.env.DEV && import.meta.env.VITE_ADMIN_UI_PREVIEW === 'true'
+  const [previewTab, setPreviewTab] = useState<'policy' | 'compare'>('compare')
+  if (preview && previewTab === 'compare') {
+    return <CompareTrendsPreview onPolicy={() => setPreviewTab('policy')} />
+  }
+  return <ExistingPolicyInsights onPreviewCompare={preview ? () => setPreviewTab('compare') : undefined} />
+}
+
+// Existing backend-connected Policy Analysis and comparison remain intact.
+function ExistingPolicyInsights({ onPreviewCompare }: { onPreviewCompare?: () => void }) {
   const [filters, setFilters] = useState<Filters>(initialFilters); const [options,setOptions]=useState<Options|null>(null); const [result,setResult]=useState<Report|null>(null); const [error,setError]=useState(''); const [optionsError,setOptionsError]=useState(''); const [retry,setRetry]=useState(0); const [loading,setLoading]=useState(true); const [tab,setTab]=useState<'policy'|'compare'>('policy'); const [exportOpen,setExportOpen]=useState(false); const [showAll,setShowAll]=useState(false)
   const [compareIds,setCompareIds]=useState<string[]>([]); const [comparison,setComparison]=useState<{name:string;report:Report}[]>([]); const [compareError,setCompareError]=useState(''); const [compareKey,setCompareKey]=useState(''); const activeCompareKey=JSON.stringify([compareIds,filters,retry])
   useEffect(() => { const c=new AbortController(); getOptions(c.signal).then(o=>{if(!c.signal.aborted)setOptions(o)}).catch(e=>{if(!c.signal.aborted)setOptionsError(e.message)}); return ()=>c.abort() },[retry])
@@ -15,7 +26,7 @@ export function AdminPolicyInsightsPage() {
   function reset(){setLoading(true);setResult(null);setError('');setFilters({...initialFilters});setComparison([]);setCompareError('')}
   function retryAll(){setLoading(true);setError('');setOptionsError('');setCompareError('');setRetry(n=>n+1)}
   return <><div className="ar-heading"><div><h1>{tab==='policy'?'Policy analysis':'Compare & trends'}</h1><p>Select a policy topic or reliably associated initiative to explore available submissions.</p></div><button className="ar-button" disabled={!result||loading||!options||tab!=='policy'} onClick={()=>setExportOpen(true)}><IconifyIcon icon="lucide:file-text" size={22}/> Export CSV</button></div>
-  <div className="ar-tabs" role="group" aria-label="Report view"><button aria-pressed={tab==='policy'} onClick={()=>setTab('policy')}>Policy Analysis</button><button aria-pressed={tab==='compare'} onClick={()=>setTab('compare')}>Compare &amp; Trends</button></div>
+  <div className="ar-tabs" role="group" aria-label="Report view"><button aria-pressed={tab==='policy'} onClick={()=>setTab('policy')}>Policy Analysis</button><button aria-pressed={tab==='compare'} onClick={()=>onPreviewCompare ? onPreviewCompare() : setTab('compare')}>Compare &amp; Trends</button></div>
   <div className="ar-filters"><label><span>Policy Topic</span><select value={filters.topic} disabled={tab==='compare'||!options} onChange={e=>change('topic',e.target.value)}><option value="">All policy topics</option>{options?.topics.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><label><span>Initiative</span><select value={filters.initiative} disabled={tab==='compare'||!options} onChange={e=>change('initiative',e.target.value)}><option value="">All Initiatives</option>{initiatives.map(i=><option key={i}>{i}</option>)}</select></label><label><span>Language</span><select value={filters.language} onChange={e=>change('language',e.target.value)}><option value="">All languages</option>{options?.languages.map(l=><option key={l}>{l}</option>)}</select></label><label><span>Date Range</span><select value={filters.range} onChange={e=>change('range',e.target.value as Range)}>{Object.entries(ranges).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
   <details className="ar-more-filters"><summary>More filters</summary><div><label>Aspect category <select value={filters.aspect} onChange={e=>change('aspect',e.target.value)}><option value="">All aspects</option>{options?.aspects.map(a=><option key={a.code} value={a.code}>{a.code} — {a.name}</option>)}</select></label><label>Sentiment <select value={filters.sentiment} onChange={e=>change('sentiment',e.target.value)}><option value="">All sentiments</option><option value="positive">Positive</option><option value="neutral">Neutral</option><option value="negative">Negative</option></select></label><button className="ar-button" onClick={reset}>Reset filters</button></div></details>
   {optionsError && <p className="ar-error" role="alert">{optionsError} <button onClick={retryAll}>Retry</button></p>}
