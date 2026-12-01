@@ -33,6 +33,6 @@ export function AdminReportingLayout() {
       <nav>{links.map(l => <NavLink key={l.to} to={l.to} title={l.title} className={({ isActive }) => isActive ? 'ar-active' : ''}><IconifyIcon icon={l.icon} size={22}/><span>{l.title}</span></NavLink>)}</nav>
       <div className="ar-side-bottom"><div title={user?.full_name}><IconifyIcon icon="lucide:users" size={22}/><span>{user?.full_name || 'Administrator'}</span></div><button onClick={signOut} title="Log out"><IconifyIcon icon="lucide:arrow-left" size={22}/><span>Log Out</span></button>{error && <p role="alert">{error}</p>}</div>
     </aside>
-    <div className="ar-workspace"><header className="ar-topbar"><h2>{insights ? 'Policy Insights and Reports' : feedback ? 'Feedback Management' : 'Dashboard Overview'}</h2><p>{insights ? 'Investigate aspect frequency, sentiment trends, and policy-level patterns.' : feedback ? 'This module is under development.' : 'Feedback volume, aspect classifications, and records requiring review.'}</p></header><main className="ar-main"><Outlet /></main></div>
+    <div className="ar-workspace"><header className="ar-topbar"><h2>{insights ? 'Policy Insights and Reports' : feedback ? 'Feedback Management' : 'Dashboard Overview'}</h2><p>{insights ? 'Investigate aspect frequency, sentiment trends, and policy-level patterns.' : feedback ? 'Review records, moderate submissions, and preserve original feedback.' : 'Feedback volume, aspect classifications, and records requiring review.'}</p></header><main className="ar-main"><Outlet /></main></div>
   </div>
 }

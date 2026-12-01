@@ -2389,7 +2389,8 @@
 .fq-policy[open] { padding: 10px; border: 1px solid var(--fq-line); border-radius: 12px; }
 .fq-policy-info { display: grid; gap: 4px; margin-top: 8px; overflow-wrap: anywhere; }
 .fq-policy form { display: grid; gap: 8px; margin-top: 12px; }
-.fq-policy input { width: 100%; min-width: 0; color: var(--fq-green); border: 1px solid var(--ar-border); border-radius: 9px; padding: 10px; }
+.fq-policy input,
+.fq-policy select { width: 100%; min-width: 0; color: var(--fq-green); border: 1px solid var(--ar-border); border-radius: 9px; padding: 10px; }
 .fq-policy .ar-button { justify-self: start; min-height: 34px; padding: 6px 14px; }
 .fq-predictions { display: grid; gap: 8px; }
 .fq-predictions > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

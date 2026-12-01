@@ -140,10 +140,10 @@ def session(response: Response, user=Depends(admin)):
 
 
 BASE_FIELDS = """SELECT f.submission_id, f.reference_code, f.comment_revision,
- f.source::text AS source, f.topic_id, f.standardized_policy_name, f.self_reported_language, f.submitted_at,
+ f.source::text AS source, coalesce(f.admin_topic_id,f.topic_id) AS topic_id, f.standardized_policy_name, f.self_reported_language, f.submitted_at,
  f.analysis_status, f.moderation_status, t.topic_name"""
 BASE = BASE_FIELDS + """ FROM public.feedback_submissions f
- LEFT JOIN public.policy_topics t ON t.topic_id=f.topic_id
+ LEFT JOIN public.policy_topics t ON t.topic_id=coalesce(f.admin_topic_id,f.topic_id)
  WHERE TRUE"""
 
 
@@ -182,7 +182,11 @@ def source_counts(conn, cte, params):
 def report_cte(topic_id, initiative, language, range_, aspect='', sentiment=''):
     conditions = analytics_conditions() + ['f.submitted_at <= now()']
     params = []
-    for column, value in [('f.topic_id', topic_id), ('f.standardized_policy_name', initiative), ("coalesce(f.self_reported_language,'Not Specified')", language)]:
+    # Internal comparison sentinel 0 means genuinely unassigned, never all topics.
+    if topic_id == 0:
+        conditions.append('coalesce(f.admin_topic_id,f.topic_id) IS NULL')
+        topic_id = None
+    for column, value in [('coalesce(f.admin_topic_id,f.topic_id)', topic_id), ('f.standardized_policy_name', initiative), ("coalesce(f.self_reported_language,'Not Specified')", language)]:
         if value is not None and value != '':
             conditions.append(f'{column}=%s')
             params.append(value)
@@ -239,7 +243,7 @@ def filter_options(response: Response, user=Depends(admin)):
     with database() as conn:
         topics = conn.execute('SELECT topic_id AS id,topic_name AS name FROM public.policy_topics ORDER BY topic_name').fetchall()
         categories = conn.execute('SELECT aspect_code AS code,aspect_name AS name FROM public.aspect_categories ORDER BY aspect_code').fetchall()
-        initiatives = conn.execute(BASE.replace(BASE_FIELDS, 'SELECT DISTINCT f.topic_id, f.standardized_policy_name AS name') + ' AND ' + ' AND '.join(analytics_conditions()) + " AND nullif(btrim(f.standardized_policy_name),'') IS NOT NULL ORDER BY name", []).fetchall()
+        initiatives = conn.execute(BASE.replace(BASE_FIELDS, 'SELECT DISTINCT coalesce(f.admin_topic_id,f.topic_id) AS topic_id, f.standardized_policy_name AS name') + ' AND ' + ' AND '.join(analytics_conditions()) + " AND nullif(btrim(f.standardized_policy_name),'') IS NOT NULL ORDER BY name", []).fetchall()
     return {'topics':topics, 'initiatives': initiatives, 'languages':LANGUAGES, 'aspects':categories,
             'record_export_enabled': os.getenv('ADMIN_ENABLE_RECORD_EXPORT','false').lower()=='true'}
 

@@ -1,4 +1,4 @@
-import { CompareTrendsPreview } from '../components/CompareTrendsPreview'
+import { CompareTrends } from '../components/CompareTrendsPreview'
 import { useEffect, useState } from 'react'
 import { IconifyIcon } from '../components/IconifyIcon'
 import { AspectSentiments, Frequency, Legend, Panel, Stack, Stats, fmt, overall, total } from '../components/AdminReportWidgets'
@@ -6,15 +6,11 @@ import { PolicyExportDialog } from '../components/PolicyExportDialog'
 import { getOptions, getReport, initialFilters, ranges, sourceNames } from '../services/adminReporting'
 import type { Filters, Options, Range, Report } from '../services/adminReporting'
 export function AdminPolicyInsightsPage() {
-  const preview = import.meta.env.DEV && import.meta.env.VITE_ADMIN_UI_PREVIEW === 'true'
-  const [previewTab, setPreviewTab] = useState<'policy' | 'compare'>('compare')
-  if (preview && previewTab === 'compare') {
-    return <CompareTrendsPreview onPolicy={() => setPreviewTab('policy')} />
-  }
-  return <ExistingPolicyInsights onPreviewCompare={preview ? () => setPreviewTab('compare') : undefined} />
+  const [view, setView] = useState<'policy' | 'compare'>('policy')
+  return view === 'compare' ? <CompareTrends onPolicy={() => setView('policy')} /> : <ExistingPolicyInsights onPreviewCompare={() => setView('compare')} />
 }
 
-// Existing backend-connected Policy Analysis and comparison remain intact.
+// Preserve the existing backend-connected Policy Analysis implementation.
 function ExistingPolicyInsights({ onPreviewCompare }: { onPreviewCompare?: () => void }) {
   const [filters, setFilters] = useState<Filters>(initialFilters); const [options,setOptions]=useState<Options|null>(null); const [result,setResult]=useState<Report|null>(null); const [error,setError]=useState(''); const [optionsError,setOptionsError]=useState(''); const [retry,setRetry]=useState(0); const [loading,setLoading]=useState(true); const [tab,setTab]=useState<'policy'|'compare'>('policy'); const [exportOpen,setExportOpen]=useState(false); const [showAll,setShowAll]=useState(false)
   const [compareIds,setCompareIds]=useState<string[]>([]); const [comparison,setComparison]=useState<{name:string;report:Report}[]>([]); const [compareError,setCompareError]=useState(''); const [compareKey,setCompareKey]=useState(''); const activeCompareKey=JSON.stringify([compareIds,filters,retry])
