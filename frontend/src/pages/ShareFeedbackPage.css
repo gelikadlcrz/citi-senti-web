@@ -1,0 +1,187 @@
+.share-feedback { color: var(--deep-green, #103d2b); }
+.share-intro h1 { font: 700 clamp(30px, 3.2vw, 43px)/1.08 var(--serif, Georgia); margin: 0; letter-spacing: -1px; }
+.share-intro p { margin: 4px 0 22px; color: var(--muted, #526158); }
+.share-confirmation { font-size: 13px; padding: 10px 12px; background: #f3efe3; border-radius: 8px; }
+.share-panel { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); padding: 24px; gap: 20px; }
+.share-left { min-width: 0; }
+.share-tabs { display: grid; grid-template-columns: 1fr 1fr; background: #e1e7e3; border-radius: 13px; overflow: hidden; margin-bottom: 22px; }
+.share-tabs button { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: 17px; padding: 14px 8px; cursor: pointer; }
+.share-tabs button[aria-pressed=true] { background: #103b29; color: white; border-radius: 12px; }
+.share-feedback fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.share-feedback label { display: block; font-weight: 700; margin: 0 0 5px; font-size: 15px; }
+.share-feedback input:not([type=checkbox]), .share-feedback select, .share-feedback textarea { width: 100%; box-sizing: border-box; border: 1px solid #cfd8d0; border-radius: 16px; background: white; color: #26382f; font: inherit; padding: 14px 16px; }
+.share-feedback input:not([type=checkbox]), .share-feedback select { min-height: 51px; margin-bottom: 16px; }
+.share-textarea { border: 1px solid #cfd8d0; border-radius: 16px; overflow: hidden; }
+.share-feedback .share-textarea textarea { display: block; border: 0; min-height: 190px; resize: vertical; }
+.share-textarea span { display: block; text-align: right; padding: 0 16px 12px; font-size: 12px; color: #526158; }
+.share-consent { display: flex; gap: 12px; align-items: flex-start; margin: 18px 10px; color: #526158; }
+.share-consent input { width: 21px; height: 21px; accent-color: #155735; flex-shrink: 0; }
+.share-consent label { display: inline; font-size: 12px; font-weight: 400; }
+.share-link { border: 0; padding: 0; background: transparent; text-decoration: underline; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.share-notice { font-size: 13px; }
+.share-actions { display: flex; justify-content: flex-end; gap: 15px; flex-wrap: wrap; }
+.share-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #cfd8d0; border-radius: 999px; padding: 13px 24px; background: white; color: #526158; font: inherit; cursor: pointer; }
+.share-actions button[type=submit] { background: #155735; color: white; border-color: #155735; }
+.share-feedback button:disabled { opacity: .55; cursor: not-allowed; }
+.share-feedback :focus-visible { outline: 2px solid #155735; outline-offset: 3px; }
+.share-aside { border-left: 2px solid #e1e7e3; padding-left: 20px; display: flex; flex-direction: column; justify-content: space-around; gap: 24px; }
+.share-aside article { padding: 24px; border-radius: 24px; }
+.share-aside article:nth-child(2) { background: #dbe5de; }
+.share-aside article:nth-child(3) { background: #f2eee3; }
+.share-aside h3 { display: flex; align-items: center; gap: 10px; font: 700 19px/1.25 var(--serif, Georgia); margin: 0 0 12px; }
+.share-aside p { font-size: 13px; margin: 0; }
+@media (max-width: 1000px) { .share-panel { grid-template-columns: 1fr; } .share-aside { border-left: 0; border-top: 1px solid #e1e7e3; padding: 18px 0 0; gap: 10px; } }
+@media (max-width: 480px) { .share-panel { padding: 14px; } .share-tabs button { font-size: 14px; } .share-actions button { padding: 12px 16px; } }
+.share-confirmation { margin-top: 20px; overflow-wrap: anywhere; }
+.share-confirmation h2 { font-size: 21px; }
+.share-confirmation button { font: inherit; padding: 10px 16px; border-radius: 999px; border: 1px solid #155735; background: white; color: #155735; cursor: pointer; }
+
+/* Share Feedback dialogs — scoped to this feature. */
+.share-privacy-hint { color: #526158; font-size: 13px; margin: 18px 0; }
+.share-privacy-hint .share-link { font-size: inherit; }
+.share-modal { box-sizing: border-box; width: min(730px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; border: 1px solid #cfd8d0; border-radius: 34px; background: #fff; color: #103d2b; overflow: auto; font: inherit; margin: auto; }
+.share-modal::backdrop { background: rgba(22, 39, 31, .48); }
+.share-modal-body { padding: 46px 48px 40px; }
+.share-modal-confirmation { width: min(674px, calc(100vw - 32px)); }
+.share-modal-emblem { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 18px; background: #cbdad1; }
+.share-modal h2 { font: 700 clamp(25px, 4vw, 36px)/1.15 var(--serif, Georgia); text-align: center; margin: 0 0 18px; letter-spacing: -.5px; }
+.share-modal-lead { text-align: center; color: #526158; font-size: 15px; margin: 0 0 20px; line-height: 1.5; }
+.share-privacy-block { background: #dbe4de; border-radius: 30px; padding: 10px 16px; margin-bottom: 20px; }
+.share-privacy-block h3 { font: 700 18px/1.3 var(--serif, Georgia); margin: 0 0 3px; }
+.share-privacy-block ul { margin: 0; padding-left: 20px; color: #526158; font-size: 13px; line-height: 1.6; }
+.share-modal-consent { display: flex; gap: 18px; align-items: flex-start; margin: 22px 6px 20px; }
+.share-modal-consent input { appearance: auto; width: 28px; height: 28px; flex: 0 0 28px; accent-color: #155735; margin: 3px 0 0; }
+.share-feedback .share-modal-consent label { color: #526158; font-weight: 400; font-size: 15px; line-height: 1.4; margin: 0; }
+.share-modal-actions { display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; }
+.share-modal button { font: inherit; cursor: pointer; }
+.share-modal-actions button, .share-modal .share-primary { border: 1px solid #cfd8d0; border-radius: 999px; background: #fff; color: #526158; padding: 16px 32px; min-height: 58px; }
+.share-modal .share-primary { background: #155735; border-color: #155735; color: #fff; }
+.share-modal-note { font-size: 12px; text-align: center; color: #526158; margin: 10px 0 0; }
+.share-credential { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 22px; background: #dbe4de; padding: 16px 30px; margin: 0 0 20px; }
+.share-credential-private { background: #f2eee3; }
+.share-credential > div { min-width: 0; }
+.share-credential span { display: block; font-size: 15px; color: #526158; font-weight: 700; }
+.share-credential strong { display: block; font-size: clamp(17px, 3vw, 24px); line-height: 1.25; overflow-wrap: anywhere; user-select: text; }
+.share-credential small { display: block; color: #526158; font-size: 12px; }
+.share-credential button { border: 0; background: transparent; color: #103d2b; padding: 5px; flex-shrink: 0; }
+.share-credential-warning { display: flex; align-items: center; gap: 16px; color: #526158; margin: 28px 0 18px; }
+.share-credential-warning svg { flex-shrink: 0; }
+.share-credential-warning p { font-size: 15px; line-height: 1.6; margin: 0; }
+.share-modal-analysis { color: #526158; font-size: 13px; line-height: 1.5; margin: 0 0 20px; }
+.share-modal .share-acknowledge { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; }
+@media (max-width: 600px) { .share-modal { border-radius: 24px; } .share-modal-body { padding: 24px 18px; } .share-privacy-block { border-radius: 20px; } .share-credential { padding: 14px; } .share-modal-actions { gap: 12px; } .share-modal-actions button { padding: 12px 22px; } }
+
+/* Compact dialogs: keep the original content and submission flow. */
+.share-modal {
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  border-radius: 24px;
+  overscroll-behavior: contain;
+}
+.share-modal-confirmation { width: min(560px, calc(100% - 24px)); }
+.share-modal-body { padding: 22px 26px 20px; }
+.share-modal-emblem { width: 44px; height: 44px; margin-bottom: 9px; }
+.share-modal-emblem svg { width: 33px; height: 33px; }
+.share-modal h2 { font-size: clamp(23px, 3vw, 29px); margin-bottom: 8px; }
+.share-modal-lead { font-size: 13px; line-height: 1.4; margin-bottom: 12px; }
+.share-privacy-block { border-radius: 17px; padding: 8px 12px; margin-bottom: 8px; }
+.share-privacy-block h3 { font-size: 16px; line-height: 1.2; margin-bottom: 3px; }
+.share-privacy-block ul { font-size: 12px; line-height: 1.4; padding-left: 17px; }
+.share-modal-consent { gap: 10px; margin: 10px 2px 12px; }
+.share-modal-consent input { width: 21px; height: 21px; flex-basis: 21px; margin-top: 1px; }
+.share-feedback .share-modal-consent label { font-size: 13px; line-height: 1.35; }
+.share-modal-actions { gap: 14px; }
+.share-modal-actions button, .share-modal .share-primary { padding: 10px 22px; min-height: 42px; font-size: 14px; }
+.share-modal-note { font-size: 11px; line-height: 1.3; margin-top: 6px; }
+.share-credential { border-radius: 16px; padding: 12px 16px; margin-bottom: 12px; }
+.share-credential span { font-size: 13px; }
+.share-credential strong { font-size: clamp(16px, 2.5vw, 20px); }
+.share-credential button { min-width: 40px; min-height: 40px; }
+.share-credential button svg { width: 24px; height: 24px; }
+.share-credential-warning { gap: 10px; margin: 14px 0 10px; }
+.share-credential-warning svg { width: 25px; height: 25px; }
+.share-credential-warning p { font-size: 13px; line-height: 1.4; }
+.share-modal-analysis { font-size: 12px; line-height: 1.4; margin-bottom: 12px; }
+.share-modal .share-acknowledge { gap: 9px; }
+.share-acknowledge svg { width: 21px; height: 21px; flex-shrink: 0; }
+@media (max-width: 600px) {
+  .share-modal-body { padding: 18px 16px; }
+  .share-modal { border-radius: 20px; }
+  .share-modal-actions { gap: 10px; }
+  .share-privacy-block ul { font-size: 13px; }
+}
+
+/* Preserve the reference layout: four stacked privacy cards at every width. */
+.share-modal { width: min(650px, calc(100vw - 24px)); scrollbar-gutter: stable both-edges; }
+.share-modal-confirmation { width: min(560px, calc(100vw - 24px)); }
+.share-modal-body { display: block; padding: 16px 24px; }
+.share-modal-emblem { width: 38px; height: 38px; margin-bottom: 6px; }
+.share-modal-emblem svg { width: 29px; height: 29px; }
+.share-modal h2 { font-size: clamp(22px, 3vw, 27px); margin-bottom: 6px; }
+.share-modal-lead { margin-bottom: 9px; }
+.share-privacy-block { padding: 7px 12px; margin-bottom: 7px; }
+.share-privacy-block h3 { font-size: 15px; }
+.share-privacy-block ul { font-size: 12px; line-height: 1.32; }
+.share-modal-consent { margin: 8px 2px; }
+/* Reserve identical space before and after copy feedback, including failures. */
+.share-credential { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; }
+.share-credential small { display: block; height: 2.8em; line-height: 1.4; font-size: 11px; overflow: auto; overflow-wrap: anywhere; }
+.share-credential button { box-sizing: border-box; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; }
+@media (max-width: 600px) {
+  .share-modal-body { padding: 14px; }
+  .share-privacy-block ul { font-size: 12px; }
+}
+
+/* Form controls: inset dropdown chevrons and focus the entire feedback box. */
+.share-feedback select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 44px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2326382f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 18px 18px;
+}
+.share-feedback .share-textarea {
+  display: flex;
+  flex-direction: column;
+  background: white;
+}
+.share-feedback .share-textarea:focus-within {
+  border-color: #155735;
+  box-shadow: 0 0 0 1px #155735;
+}
+.share-feedback .share-textarea textarea,
+.share-feedback .share-textarea textarea:focus,
+.share-feedback .share-textarea textarea:focus-visible {
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  margin: 0;
+  background: transparent;
+  flex: 0 0 auto;
+}
+.share-feedback .share-textarea #share-count {
+  position: static;
+  flex: 0 0 auto;
+  padding: 6px 16px 12px;
+  line-height: 1.4;
+  text-align: right;
+  background: white;
+}
+@media (forced-colors: active) {
+  .share-feedback select { appearance: auto; background-image: none; }
+  .share-feedback .share-textarea:focus-within { outline: 2px solid Highlight; outline-offset: 2px; }
+}
+
+/* Inline privacy review: one continuous sentence, with an inline notice link. */
+.share-feedback .share-review-consent { align-items: center; margin: 18px 0; gap: 10px; }
+.share-feedback .share-review-consent input { appearance: none; box-sizing: border-box; width: 21px; height: 21px; margin: 0; flex: 0 0 21px; border: 2px solid #155735; border-radius: 1px; background: white; cursor: pointer; }
+.share-feedback .share-review-consent input:checked { background: #155735; }
+.share-feedback .share-review-consent input:checked::after { content: ""; display: block; width: 6px; height: 11px; border: solid white; border-width: 0 2px 2px 0; transform: translate(5px, 0px) rotate(45deg); }
+.share-feedback #share-review-copy { flex: 1; min-width: 0; container-type: inline-size; line-height: 1.4; color: #526158; }
+.share-feedback .share-review-consent label, .share-feedback .share-review-consent .share-link { display: inline; margin: 0; padding: 0; font: inherit; font-size: clamp(10px, 2cqi, 13px); line-height: 1.4; font-weight: 400; cursor: pointer; }
+.share-feedback .share-review-consent .share-link { text-decoration: underline; white-space: nowrap; }
+@media (forced-colors: active) { .share-feedback .share-review-consent input { appearance: auto; } .share-feedback .share-review-consent input:checked::after { display: none; } }

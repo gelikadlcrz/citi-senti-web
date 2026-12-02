@@ -12,6 +12,7 @@ import { AdminReportingLayout } from "./components/AdminReportingLayout";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { AdminPolicyInsightsPage } from "./pages/AdminPolicyInsightsPage";
 import { AdminFeedbackQueuePage } from "./pages/AdminFeedbackQueuePage";
+import { ShareFeedbackPage } from "./pages/ShareFeedbackPage";
 import "./App.css";
 
 function App() {
@@ -51,7 +52,7 @@ function App() {
           />
           <Route
             path={paths.contribute}
-            element={<PlaceholderPage title="Contribute Feedback" />}
+            element={<ShareFeedbackPage />}
           />
           <Route path={paths.insights} element={<PublicInsightsPage />} />
           <Route

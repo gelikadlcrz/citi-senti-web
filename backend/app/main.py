@@ -4,6 +4,7 @@ from app.routers.analysis import router as analysis_router
 from app.routers.admin_reporting import router as admin_reporting_router
 from app.routers.admin_feedback import router as admin_feedback_router
 from app.routers.admin_comparison import router as admin_comparison_router
+from app.routers.share_feedback import router as share_feedback_router
 
 app = FastAPI(
     title="CITI-Senti API",
@@ -15,6 +16,7 @@ app.include_router(analysis_router)
 app.include_router(admin_reporting_router)
 app.include_router(admin_feedback_router)
 app.include_router(admin_comparison_router)
+app.include_router(share_feedback_router)
 
 @app.get("/api/v1/health", tags=["Health"])
 def health_check() -> dict[str, str]:
