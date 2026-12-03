@@ -1,3 +1,4 @@
+import { ManageFeedback } from './ManageFeedback'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useAnalysisFlow } from '../components/AnalysisFlowContext'
@@ -36,6 +37,7 @@ function CredentialRow({ label, value, privateCode = false }: { label: string; v
 }
 
 export function ShareFeedbackPage() {
+  const [activeTab, setActiveTab] = useState<'submit' | 'manage'>('submit')
   const { contributionDraft, setContributionDraft } = useAnalysisFlow()
   const [comment, setComment] = useState(() => contributionDraft ?? '')
   const [topic, setTopic] = useState('')
@@ -95,13 +97,42 @@ export function ShareFeedbackPage() {
     }
   }
   return <section className="share-feedback">
-    <header className="share-intro"><h1>Share Feedback</h1><p>You can contribute without creating an account.</p></header>
-    <div className="panel share-panel">
-      <div className="share-left">
+<header className="share-intro">
+  <h1>
+    {activeTab === 'manage'
+      ? 'Manage My Feedback'
+      : 'Share Feedback'}
+  </h1>
+  <p>
+    {activeTab === 'manage'
+      ? 'Use the reference number and private access code from your confirmation.'
+      : 'You can contribute without creating an account.'}
+  </p>
+</header>
+<div
+  className={`panel share-panel ${
+    activeTab === 'manage' ? 'share-panel-manage' : ''
+  }`}>
+  <div className="share-left">
         <div className="share-tabs" role="group" aria-label="Feedback mode">
-          <button type="button" aria-pressed="true">Submit Feedback</button>
-          <button type="button" disabled title="Manage Feedback is a separate feature">Manage my Feedback</button>
-        </div>
+        <button
+type="button"
+          aria-pressed={activeTab === 'submit'}
+          onClick={() => setActiveTab('submit')}
+        >
+          Submit Feedback
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={activeTab === 'manage'}
+          disabled={busy}
+          onClick={() => setActiveTab('manage')}
+        >
+          Manage my Feedback
+        </button>
+      </div>
+        {activeTab === 'submit' ? (
         <form onSubmit={submit} aria-busy={busy}>
           <fieldset disabled={busy || success !== null}>
             <label htmlFor="share-topic">Policy / Public Issue-topic (Optional)</label>
@@ -118,14 +149,18 @@ export function ShareFeedbackPage() {
             </div>
             <div className="share-actions"><button type="button" onClick={reset}>Cancel</button><button type="submit" disabled={!canSubmit}><IconifyIcon icon="lucide:send" size={18}/>{busy ? 'Submitting…' : 'Submit Feedback'}</button></div>
           </fieldset>
-          {error && <p role="alert">{error}</p>}
+                    {error && <p role="alert">{error}</p>}
         </form>
+        ) : (
+          <ManageFeedback />
+        )}
       </div>
-      <aside className="share-aside">
-        <article><h3><IconifyIcon icon="lucide:shield" size={25}/>Before you submit</h3><p>Contributed comments are stored for authorized review. Public Insights is intended to show aggregated results only.</p></article>
+    {activeTab === 'submit' && (
+  <aside className="share-aside">
+  <article><h3><IconifyIcon icon="lucide:shield" size={25}/>Before you submit</h3><p>Contributed comments are stored for authorized review. Public Insights is intended to show aggregated results only.</p></article>
         <article><h3><IconifyIcon icon="lucide:lock" size={25}/>Manage without an account</h3><p>Successful submissions receive a reference number and a private access code. Keep both safe.</p></article>
         <article><h3><IconifyIcon icon="lucide:info" size={25}/>Important distinction</h3><p>A temporary analysis is not a saved contribution. Only feedback submitted with explicit consent enters the review workflow.</p></article>
-      </aside>
+      </aside>)}
     </div>
     {notice && <ShareModal title="Privacy Notice & Consent" onCancel={closeNotice}>
       <p className="share-modal-lead">Please review how your feedback will be collected, processed, and stored before submission.</p>

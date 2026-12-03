@@ -101,7 +101,7 @@ def create_submission(payload, reference, hashed):
     return submission_id
 
 
-def save_analysis(submission_id, result):
+def save_analysis(submission_id, result, revision=1):
     version = result['model_version']
     predictions = result['predictions']
     if not isinstance(version, str) or not version.strip() or len(version) > 100 or not isinstance(predictions, list):
@@ -114,29 +114,41 @@ def save_analysis(submission_id, result):
         seen.add(code)
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute('''SELECT submission_id FROM public.feedback_submissions
-            WHERE submission_id = %s AND comment_revision = 1 AND source = 'citizen_submission'
-              AND analysis_status = 'processing' FOR UPDATE''', (submission_id,))
+            WHERE submission_id = %s AND comment_revision = %s
+            AND source = 'citizen_submission'
+            AND analysis_status = 'processing' FOR UPDATE''',
+            (submission_id, revision))
         if cur.fetchone() is None:
             return False
         for item in predictions:
             cur.execute('''INSERT INTO public.analysis_results
                 (submission_id, aspect_code, sentiment_label, comment_revision)
-                VALUES (%s, %s, %s, 1)''', (submission_id, item['aspect_code'], item['sentiment']))
-        cur.execute('''UPDATE public.feedback_submissions SET analysis_status = 'completed',
-            analysis_error = NULL, analyzed_at = now(), model_version = %s
-            WHERE submission_id = %s AND comment_revision = 1 AND source = 'citizen_submission'
-              AND analysis_status = 'processing' ''', (version, submission_id))
+                VALUES (%s, %s, %s, %s)''',
+                (submission_id, item['aspect_code'],
+                item['sentiment'], revision))
+            cur.execute('''UPDATE public.feedback_submissions
+                SET analysis_status = 'completed',
+                    analysis_error = NULL,
+                    analyzed_at = now(),
+                    model_version = %s
+                WHERE submission_id = %s AND comment_revision = %s
+                AND source = 'citizen_submission'
+                AND analysis_status = 'processing' ''',
+                (version, submission_id, revision))
         if cur.rowcount != 1:
             raise RuntimeError('Submission changed.')
     return True
 
 
-def mark_failed(submission_id):
+def mark_failed(submission_id, revision=1):
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute('''UPDATE public.feedback_submissions SET analysis_status = 'failed',
-            analysis_error = 'Analysis could not be completed.'
-            WHERE submission_id = %s AND comment_revision = 1 AND source = 'citizen_submission'
-              AND analysis_status = 'processing' ''', (submission_id,))
+        cur.execute('''UPDATE public.feedback_submissions
+            SET analysis_status = 'failed',
+                analysis_error = 'Analysis could not be completed.'
+            WHERE submission_id = %s AND comment_revision = %s
+              AND source = 'citizen_submission'
+              AND analysis_status = 'processing' ''',
+            (submission_id, revision))
         changed = cur.rowcount == 1
     return changed
 
