@@ -27,6 +27,7 @@ export function Layout({ children }: { children: ReactNode }) {
     : (placeholderHeading[location.pathname] ?? "CITI-Senti");
   const pageSubheading: Record<string, string> = {
     "/analyze-feedback": "Try the multilingual aspect-based sentiment analyzer.",
+    "/contribute-feedback": "Securely view, edit, or delete feedback without an account.",
     "/public-insights":
       "Privacy-safe, aggregated statistics from eligible approved feedback.",
   };

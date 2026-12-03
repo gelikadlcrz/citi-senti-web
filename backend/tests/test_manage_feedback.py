@@ -364,5 +364,187 @@ class ManageFeedbackTests(unittest.TestCase):
         predict.assert_not_called()
 
 
+    def delete_payload(self, **changes):
+        return {
+            **self.payload,
+            'confirmed': True,
+            'expected_revision': 1,
+            'expected_edited_at': None,
+            **changes,
+        }
+
+    def test_delete_valid_credentials(self):
+        self.row['submission_id'] = 42
+        self.cur.rowcount = 1
+
+        with patch.object(
+            mf, 'get_connection', return_value=self.conn
+        ):
+            res = self.client.post(
+                '/api/v1/manage-feedback/delete',
+                json=self.delete_payload(),
+            )
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json(), {'deleted': True})
+        self.assertEqual(res.headers['cache-control'], 'no-store')
+
+        calls = self.cur.execute.call_args_list
+        self.assertEqual(len(calls), 2)
+
+        self.assertIn('FOR UPDATE', calls[0].args[0])
+        self.assertIn(
+            "source = 'citizen_submission'",
+            calls[0].args[0],
+        )
+        self.assertIn(
+            'DELETE FROM public.feedback_submissions',
+            calls[1].args[0],
+        )
+        self.assertIn(
+            "source = 'citizen_submission'",
+            calls[1].args[0],
+        )
+        self.assertEqual(calls[1].args[1], (42,))
+
+        self.conn.__exit__.assert_called_once_with(
+            None, None, None
+        )
+
+    def test_delete_wrong_credentials(self):
+        with patch.object(
+            mf, 'get_connection', return_value=self.conn
+        ):
+            res = self.client.post(
+                '/api/v1/manage-feedback/delete',
+                json=self.delete_payload(access_code='wrong'),
+            )
+
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(self.cur.execute.call_count, 1)
+        self.assertEqual(res.headers['cache-control'], 'no-store')
+
+    def test_delete_unknown_reference(self):
+        self.cur.fetchone.return_value = None
+
+        with patch.object(
+            mf, 'get_connection', return_value=self.conn
+        ):
+            res = self.client.post(
+                '/api/v1/manage-feedback/delete',
+                json=self.delete_payload(
+                    reference_code='CITI-UNKNOWN'
+                ),
+            )
+
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(self.cur.execute.call_count, 1)
+        self.assertEqual(res.json()['detail'], mf.INVALID)
+
+    def test_delete_requires_confirmation(self):
+        with patch.object(mf, 'get_connection') as connect:
+            res = self.client.post(
+                '/api/v1/manage-feedback/delete',
+                json=self.delete_payload(confirmed=False),
+            )
+
+        self.assertEqual(res.status_code, 422)
+        connect.assert_not_called()
+
+    def test_delete_rejects_stale_revision(self):
+        self.row['comment_revision'] = 2
+
+        with patch.object(
+            mf, 'get_connection', return_value=self.conn
+        ):
+            res = self.client.post(
+                '/api/v1/manage-feedback/delete',
+                json=self.delete_payload(),
+            )
+
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(self.cur.execute.call_count, 1)
+
+    def test_delete_rejects_stale_timestamp(self):
+        from datetime import datetime, timezone
+
+        self.row['edited_at'] = datetime(
+            2026, 12, 3, tzinfo=timezone.utc
+        )
+
+        with patch.object(
+            mf, 'get_connection', return_value=self.conn
+        ):
+            res = self.client.post(
+                '/api/v1/manage-feedback/delete',
+                json=self.delete_payload(),
+            )
+
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(self.cur.execute.call_count, 1)
+
+    def test_delete_database_failure_is_generic(self):
+        with patch.object(
+            mf,
+            'get_connection',
+            side_effect=psycopg.OperationalError(
+                'Private database error'
+            ),
+        ):
+            res = self.client.post(
+                '/api/v1/manage-feedback/delete',
+                json=self.delete_payload(),
+            )
+
+        self.assertEqual(res.status_code, 503)
+        self.assertNotIn('Private database error', res.text)
+        self.assertEqual(res.headers['cache-control'], 'no-store')
+
+    def test_delete_missing_hash_denied(self):
+        self.row['access_code_hash'] = None
+
+        with patch.object(
+            mf, 'get_connection', return_value=self.conn
+        ):
+            res = self.client.post(
+                '/api/v1/manage-feedback/delete',
+                json=self.delete_payload(),
+            )
+
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(self.cur.execute.call_count, 1)
+
+    def test_delete_unexpected_rowcount_rolls_back(self):
+        self.row['submission_id'] = 42
+        self.cur.rowcount = 0
+
+        with patch.object(
+            mf, 'get_connection', return_value=self.conn
+        ):
+            res = self.client.post(
+                '/api/v1/manage-feedback/delete',
+                json=self.delete_payload(),
+            )
+
+        self.assertEqual(res.status_code, 503)
+        self.assertEqual(self.cur.execute.call_count, 2)
+
+        self.assertEqual(
+            self.conn.__exit__.call_args.args[0],
+            RuntimeError,
+        )
+
+    def test_delete_invalid_input_not_echoed(self):
+        with patch.object(mf, 'get_connection') as connect:
+            res = self.client.post(
+                '/api/v1/manage-feedback/delete',
+                json=self.delete_payload(access_code='x' * 129),
+            )
+
+        self.assertEqual(res.status_code, 422)
+        self.assertNotIn('x' * 129, res.text)
+        self.assertEqual(res.headers['cache-control'], 'no-store')
+        connect.assert_not_called()
+
 if __name__ == '__main__':
     unittest.main()

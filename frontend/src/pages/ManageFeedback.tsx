@@ -45,7 +45,7 @@ export function ManageFeedback() {
   async function handleMutation(input: EditInput | { confirmed: boolean }) {
     if (!feedback || !modal || request.current) return
     const action: 'update' | 'delete' =
-    modal === 'edit' ? 'update' : 'delete'
+      modal === 'edit' ? 'update' : 'delete'
     const controller = new AbortController()
     request.current = controller
     setBusy(true); setError(''); setNotice('')
@@ -104,8 +104,18 @@ export function ManageFeedback() {
         <div><dt>Analysis status</dt><dd>{feedback.analysis_status === 'failed' ? 'Analysis unavailable' : feedback.analysis_status}</dd></div>
         <div><dt>Review status</dt><dd>{feedback.moderation_status === 'pending_review' ? 'Pending Review' : feedback.moderation_status}</dd></div>
       </dl>
-      <p className="manage-note">Edits trigger renewed review; text changes also trigger NLP reanalysis.</p>
-      <div className="share-actions"><button type="button" disabled={busy} onClick={closeFeedback}>Close submission</button><button type="button" disabled={busy} onClick={() => setModal('edit')}>Edit</button><button className="manage-danger" type="button" disabled={busy} onClick={() => setModal('delete')}>Delete</button></div>
+      <div className="manage-footer">
+        <p className="manage-note">Edits trigger renewed review; text changes also trigger NLP reanalysis.</p>
+        <div className="share-actions">
+          <button type="button" disabled={busy} onClick={closeFeedback}>Close submission</button>
+          <button type="button" disabled={busy} onClick={() => setModal('edit')}>
+            <IconifyIcon icon="lucide:pencil" size={17}/>Edit
+          </button>
+          <button className="manage-danger" type="button" disabled={busy} onClick={() => setModal('delete')}>
+            <IconifyIcon icon="lucide:trash-2" size={18}/>Delete
+          </button>
+        </div>
+      </div>
       {modal && <ManageDialog key={modal} mode={modal} feedback={feedback} busy={busy} onCancel={() => setModal(null)} onConfirm={handleMutation}/>}
     </div> : <p className="manage-note">Keep both credentials confidential. Lost private access codes cannot be recovered.</p>}
   </section>
