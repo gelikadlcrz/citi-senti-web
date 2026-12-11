@@ -1,40 +1,90 @@
 import { CompareTrends } from '../components/CompareTrendsPreview'
 import { useEffect, useState } from 'react'
-import { IconifyIcon } from '../components/IconifyIcon'
-import { AspectSentiments, Frequency, Legend, Panel, Stack, Stats, fmt, overall, total } from '../components/AdminReportWidgets'
+import { AspectSentiments, Frequency, Stats } from '../components/AdminReportWidgets'
+import { AdminLoading, AdminReportDialog } from '../components/AdminReportDialog'
 import { PolicyExportDialog } from '../components/PolicyExportDialog'
-import { getOptions, getReport, initialFilters, ranges, sourceNames } from '../services/adminReporting'
+import { getOptions, getReport, initialFilters, ranges } from '../services/adminReporting'
 import type { Filters, Options, Range, Report } from '../services/adminReporting'
+
 export function AdminPolicyInsightsPage() {
   const [view, setView] = useState<'policy' | 'compare'>('policy')
-  return view === 'compare' ? <CompareTrends onPolicy={() => setView('policy')} /> : <ExistingPolicyInsights onPreviewCompare={() => setView('compare')} />
+  return view === 'compare' ? <CompareTrends onPolicy={() => setView('policy')}/> : <PolicyAnalysis onCompare={() => setView('compare')}/>
 }
 
-// Preserve the existing backend-connected Policy Analysis implementation.
-function ExistingPolicyInsights({ onPreviewCompare }: { onPreviewCompare?: () => void }) {
-  const [filters, setFilters] = useState<Filters>(initialFilters); const [options,setOptions]=useState<Options|null>(null); const [result,setResult]=useState<Report|null>(null); const [error,setError]=useState(''); const [optionsError,setOptionsError]=useState(''); const [retry,setRetry]=useState(0); const [loading,setLoading]=useState(true); const [tab,setTab]=useState<'policy'|'compare'>('policy'); const [exportOpen,setExportOpen]=useState(false); const [showAll,setShowAll]=useState(false)
-  const [compareIds,setCompareIds]=useState<string[]>([]); const [comparison,setComparison]=useState<{name:string;report:Report}[]>([]); const [compareError,setCompareError]=useState(''); const [compareKey,setCompareKey]=useState(''); const activeCompareKey=JSON.stringify([compareIds,filters,retry])
-  useEffect(() => { const c=new AbortController(); getOptions(c.signal).then(o=>{if(!c.signal.aborted)setOptions(o)}).catch(e=>{if(!c.signal.aborted)setOptionsError(e.message)}); return ()=>c.abort() },[retry])
-  useEffect(() => { const c=new AbortController(); getReport(filters,c.signal).then(r=>{if(!c.signal.aborted){setResult(r);setLoading(false)}}).catch(e=>{if(!c.signal.aborted){setError(e.message);setLoading(false)}}); return ()=>c.abort() },[filters,retry])
-  function change<K extends keyof Filters>(key:K,value:Filters[K]) { setLoading(true);setError('');setResult(null);setComparison([]);setCompareError('');setFilters(f=>({...f,[key]:value,...(key==='topic'?{initiative:''}:{})})) }
-  useEffect(()=>{ if(tab!=='compare'||!options||compareIds.length<2) return; const c=new AbortController(); Promise.all(compareIds.map(async id=>({name:options.topics.find(t=>String(t.id)===id)?.name||id,report:await getReport({...filters,topic:id,initiative:''},c.signal)}))).then(r=>{if(!c.signal.aborted){setComparison(r);setCompareKey(activeCompareKey)}}).catch(e=>{if(!c.signal.aborted){setCompareError(e.message);setCompareKey(activeCompareKey)}}); return ()=>c.abort() },[tab,compareIds,filters,options,retry,activeCompareKey])
-  const selectedTopic=options?.topics.find(t=>String(t.id)===filters.topic)?.name||'all policy topics'; const initiatives=[...new Set((options?.initiatives||[]).filter(i=>!filters.topic||String(i.topic_id)===filters.topic).map(i=>i.name))]
-  function reset(){setLoading(true);setResult(null);setError('');setFilters({...initialFilters});setComparison([]);setCompareError('')}
-  function retryAll(){setLoading(true);setError('');setOptionsError('');setCompareError('');setRetry(n=>n+1)}
-  return <><div className="ar-heading"><div><h1>{tab==='policy'?'Policy analysis':'Compare & trends'}</h1><p>Select a policy topic or reliably associated initiative to explore available submissions.</p></div><button className="ar-button" disabled={!result||loading||!options||tab!=='policy'} onClick={()=>setExportOpen(true)}><IconifyIcon icon="lucide:file-text" size={22}/> Export CSV</button></div>
-  <div className="ar-tabs" role="group" aria-label="Report view"><button aria-pressed={tab==='policy'} onClick={()=>setTab('policy')}>Policy Analysis</button><button aria-pressed={tab==='compare'} onClick={()=>onPreviewCompare ? onPreviewCompare() : setTab('compare')}>Compare &amp; Trends</button></div>
-  <div className="ar-filters"><label><span>Policy Topic</span><select value={filters.topic} disabled={tab==='compare'||!options} onChange={e=>change('topic',e.target.value)}><option value="">All policy topics</option>{options?.topics.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><label><span>Initiative</span><select value={filters.initiative} disabled={tab==='compare'||!options} onChange={e=>change('initiative',e.target.value)}><option value="">All Initiatives</option>{initiatives.map(i=><option key={i}>{i}</option>)}</select></label><label><span>Language</span><select value={filters.language} onChange={e=>change('language',e.target.value)}><option value="">All languages</option>{options?.languages.map(l=><option key={l}>{l}</option>)}</select></label><label><span>Date Range</span><select value={filters.range} onChange={e=>change('range',e.target.value as Range)}>{Object.entries(ranges).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
-  <details className="ar-more-filters"><summary>More filters</summary><div><label>Aspect category <select value={filters.aspect} onChange={e=>change('aspect',e.target.value)}><option value="">All aspects</option>{options?.aspects.map(a=><option key={a.code} value={a.code}>{a.code} — {a.name}</option>)}</select></label><label>Sentiment <select value={filters.sentiment} onChange={e=>change('sentiment',e.target.value)}><option value="">All sentiments</option><option value="positive">Positive</option><option value="neutral">Neutral</option><option value="negative">Negative</option></select></label><button className="ar-button" onClick={reset}>Reset filters</button></div></details>
-  {optionsError && <p className="ar-error" role="alert">{optionsError} <button onClick={retryAll}>Retry</button></p>}
-  {tab==='policy' ? (error?<p className="ar-error" role="alert">{error} <button onClick={retryAll}>Retry</button></p>:loading||!result?<p role="status">Loading policy analysis…</p>:<>
-    <Stats items={[{value:result.summary.eligible_submissions,label:'Eligible submissions'},{value:result.summary.aspect_assignments,label:'Aspect assignments'},{value:result.summary.multi_aspect_submissions,label:'Multi-aspect submissions'},{value:result.summary.analyzed_submissions,label:'Analyzed submissions'}]}/>
-    <p className="ar-sample">Data sources (eligible submissions): {result.sources.map(s=>`${sourceNames[s.source]}: ${fmt(s.count)}`).join(' · ') || 'No records'}</p>
-    <div className="ar-grid"><Panel title="Frequently Discussed Aspects" subtitle={`Detected assignments within ${selectedTopic}`}><Frequency aspects={result.aspects} all={showAll}/></Panel><Panel title="Sentiment Distribution" subtitle="Percent of valid predictions in each category"><AspectSentiments aspects={result.aspects} all={showAll}/></Panel></div><button className="ar-text-button" onClick={()=>setShowAll(v=>!v)}>{showAll?'Show top five aspects':'Show all 11 aspects'}</button>
-    {!result.summary.eligible_submissions&&<p className="ar-empty">No feedback records match the active filters.</p>}
-    <details className="ar-panel ar-detail"><summary>Monthly trends and sample sizes</summary><Monthly report={result}/></details>
-  </>) : <><section className="ar-panel"><h2>Compare policy topics</h2><p>Select two or more topics. Language, date, aspect and sentiment filters apply to all selected topics.</p><div className="ar-compare-options">{options?.topics.map(t=><label key={t.id}><input type="checkbox" checked={compareIds.includes(String(t.id))} onChange={e=>{setComparison([]);setCompareError('');setCompareIds(ids=>e.target.checked?[...ids,String(t.id)]:ids.filter(id=>id!==String(t.id)))}}/>{t.name}</label>)}</div></section>{compareIds.length<2?<p>Select at least two topics.</p>:compareKey===activeCompareKey&&compareError?<p role="alert" className="ar-error">{compareError} <button onClick={retryAll}>Retry</button></p>:compareKey!==activeCompareKey||comparison.length!==compareIds.length?<p role="status">Loading comparisons…</p>:<div className="ar-grid">{comparison.map(c=><Panel key={c.name} title={c.name} subtitle={`${fmt(c.report.summary.eligible_submissions)} eligible submissions · ${fmt(c.report.summary.aspect_assignments)} assignments`}><Frequency aspects={c.report.aspects} all/><Stack counts={overall(c.report.aspects)}/><p className="ar-sample">{fmt(total(overall(c.report.aspects)))} valid sentiment predictions</p><Legend/><Monthly report={c.report}/></Panel>)}</div>}</>}
-  <div className="ar-notice"><IconifyIcon icon="lucide:info" size={34}/><div><b>Reporting notes</b><p>Counts distinguish unique contributions from multi-label aspects. Admin analytics include all stored feedback that is pending review or approved, regardless of origin. Imported records use storage dates rather than original posting dates. Flagged and hidden records are excluded. Sentiment and aspect charts use completed, current-revision predictions only. Aspect and sentiment filters restrict both submissions and matching assignments. Language is self-reported. Results are automated classifications, not representative citywide opinion.</p></div></div>
-  {exportOpen&&options&&<PolicyExportDialog filters={filters} options={options} onClose={()=>setExportOpen(false)}/>}
-  </>
+function PolicyAnalysis({ onCompare }: { onCompare: () => void }) {
+  const [filters, setFilters] = useState<Filters>(initialFilters)
+  const [options, setOptions] = useState<Options | null>(null)
+  const [result, setResult] = useState<Report | null>(null)
+  const [error, setError] = useState('')
+  const [optionsError, setOptionsError] = useState('')
+  const [retry, setRetry] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [dialog, setDialog] = useState<'frequency' | 'sentiments' | 'export' | null>(null)
+  useEffect(() => {
+    const c = new AbortController()
+    getOptions(c.signal).then(o => { if (!c.signal.aborted) setOptions(o) }).catch(e => { if (!c.signal.aborted) setOptionsError(e.message) })
+    return () => c.abort()
+  }, [retry])
+  useEffect(() => {
+    const c = new AbortController()
+    getReport(filters, c.signal).then(r => { if (!c.signal.aborted) { setResult(r); setLoading(false); setHasLoaded(true) } }).catch(e => { if (!c.signal.aborted) { setError(e.message); setLoading(false) } })
+    return () => c.abort()
+  }, [filters, retry])
+  function change<K extends keyof Filters>(key: K, value: Filters[K]) {
+    if (filters[key] === value) return
+    setLoading(true); setError(''); setResult(null)
+    setFilters(f => ({ ...f, [key]: value, ...(key === 'topic' ? { initiative: '' } : {}) }))
+  }
+  function retryAll() { setLoading(true); setError(''); setOptionsError(''); setRetry(n => n + 1) }
+  const selectedTopic = options?.topics.find(t => String(t.id) === filters.topic)?.name || 'all policy topics'
+  const initiatives = [...new Set((options?.initiatives || []).filter(i => !filters.topic || String(i.topic_id) === filters.topic).map(i => i.name))]
+  const close = () => setDialog(null)
+  if ((!options || !hasLoaded) && !optionsError && !error) return <AdminLoading message="Loading policy analysis…"/>
+  return <section className="ar-report-page ar-policy-page">
+    <div className="ar-heading"><div><h1>Policy analysis</h1><p>Select a policy topic or reliably associated initiative to explore available submissions.</p></div><div className="ar-heading-actions"><button className="ar-button ar-header-action" disabled={!result || loading || !options} onClick={() => setDialog('export')}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Export CSV</button></div></div>
+    <div className="ar-tabs" role="group" aria-label="Report view"><button aria-pressed={true}>Policy Analysis</button><button aria-pressed={false} onClick={onCompare}>Compare &amp; Trends</button></div>
+    <div className="ar-filters">
+      <label><span>Policy Topic</span><select value={filters.topic} disabled={!options} onChange={e => change('topic', e.target.value)}><option value="">All policy topics</option>{options?.topics.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      <label><span>Initiative</span><select value={filters.initiative} disabled={!options} onChange={e => change('initiative', e.target.value)}><option value="">All Initiatives</option>{initiatives.map(i => <option key={i}>{i}</option>)}</select></label>
+      <label><span>Language</span><select value={filters.language} onChange={e => change('language', e.target.value)}><option value="">All languages</option>{options?.languages.map(l => <option key={l}>{l}</option>)}</select></label>
+      <label><span>Date Range</span><select value={filters.range} onChange={e => change('range', e.target.value as Range)}>{Object.entries(ranges).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+    </div>
+    {optionsError && <p className="ar-error" role="alert">{optionsError} <button onClick={retryAll}>Retry</button></p>}
+    {error ? <p className="ar-error" role="alert">{error} <button onClick={retryAll}>Retry</button></p> : loading || !result ? <AdminLoading message="Loading policy analysis…"/> : <>
+      <Stats items={[{value:result.summary.eligible_submissions,label:'Eligible submissions'},{value:result.summary.aspect_assignments,label:'Aspect assignments'},{value:result.summary.multi_aspect_submissions,label:'Multi-aspect submissions'},{value:result.summary.analyzed_submissions,label:'Analyzed submissions'}]}/>
+      <div className="ar-grid ar-report-charts">
+        <section className="ar-panel">
+          <div className="ar-chart-heading">
+            <div><h2>Frequently Discussed Aspects</h2><p className="ar-subtitle">Detected assignments within {selectedTopic}</p></div>
+            <ChartExpand label="Expand aspect frequencies" onClick={() => setDialog('frequency')}/>
+          </div>
+          <Frequency aspects={result.aspects}/>
+        </section>
+        <section className="ar-panel">
+          <div className="ar-chart-heading">
+            <div><h2>Sentiment Distribution</h2><p className="ar-subtitle">Percent of valid predictions in each category</p></div>
+            <ChartExpand label="Expand sentiment distribution" onClick={() => setDialog('sentiments')}/>
+          </div>
+          <AspectSentiments aspects={result.aspects}/>
+        </section>
+      </div>
+      {!result.summary.eligible_submissions && <p className="ar-report-footer">No feedback records match the active filters.</p>}
+    </>}
+    {dialog === 'frequency' && result && <AdminReportDialog title="Frequently Discussed Aspects" onClose={close} chart>
+      <p className="ar-subtitle">Aspect assignments within {selectedTopic}, using the active filters.</p>
+      <Frequency aspects={result.aspects} all/>
+    </AdminReportDialog>}
+    {dialog === 'sentiments' && result && <AdminReportDialog title="Sentiment Distribution" onClose={close} chart>
+      <p className="ar-subtitle">Percent of valid predictions in each category, using the active filters.</p>
+      <AspectSentiments aspects={result.aspects} all/>
+    </AdminReportDialog>}
+    {dialog === 'export' && options && <PolicyExportDialog filters={filters} options={options} onClose={close}/>}
+  </section>
 }
-function Monthly({report}:{report:Report}){return <div className="ar-table-wrap">{report.monthly.length?<table className="ar-table"><thead><tr><th>Month</th><th>Submissions</th><th>Assignments</th><th>Sentiment (valid n)</th></tr></thead><tbody>{report.monthly.map(m=><tr key={m.month}><td>{m.month}</td><td>{fmt(m.eligible_submissions)}</td><td>{fmt(m.aspect_assignments)}</td><td><Stack counts={m}/><small>n={fmt(total(m))}</small></td></tr>)}</tbody></table>:<p className="ar-empty">No monthly data.</p>}</div>}
+
+function ChartExpand({ label, onClick }: { label: string; onClick: () => void }) {
+  return <button type="button" className="ar-chart-link" title={label} aria-label={label} aria-haspopup="dialog" onClick={onClick}>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7"/></svg>
+  </button>
+}

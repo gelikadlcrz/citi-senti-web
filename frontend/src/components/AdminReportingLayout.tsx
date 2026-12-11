@@ -3,6 +3,7 @@ import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-route
 import { IconifyIcon } from './IconifyIcon'
 import { AdminRequestError, getSession, logout } from '../services/adminAuth'
 import './AdminReporting.css'
+import { AdminLoading } from './AdminReportDialog'
 
 const links = [
   { to: '/admin/dashboard', title: 'Overview', icon: 'lucide:message-square-text' },
@@ -25,7 +26,7 @@ export function AdminReportingLayout() {
     return () => { controller.abort(); window.removeEventListener('citi-admin-expired', expired) }
   }, [retry])
   if (state === 'unauthorized') return <Navigate to="/admin/login" replace />
-  if (state !== 'ready') return <main className="ar-session">{state === 'loading' ? 'Checking administrator session…' : <><p>Unable to verify your session.</p><button onClick={() => { setState('loading'); setRetry(n => n + 1) }}>Retry</button> <NavLink to="/admin/login">Return to login</NavLink></>}</main>
+  if (state !== 'ready') return <main className="ar-session">{state === 'loading' ? <AdminLoading message="Checking administrator session…"/> : <><p>Unable to verify your session.</p><button onClick={() => { setState('loading'); setRetry(n => n + 1) }}>Retry</button> <NavLink to="/admin/login">Return to login</NavLink></>}</main>
   const insights = pathname.startsWith('/admin/insights'); const feedback = pathname.startsWith('/admin/feedback'); const accounts = pathname.startsWith('/admin/accounts')
   async function signOut() { try { await logout(); setUser(null); navigate('/admin/login', { replace: true }) } catch { setError('Logout failed. Please retry.') } }
   return <div className={`ar-shell${collapsed ? ' ar-collapsed' : ''}`}>
