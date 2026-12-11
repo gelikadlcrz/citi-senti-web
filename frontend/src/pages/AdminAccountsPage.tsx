@@ -38,6 +38,8 @@ export function AdminAccountsPage() {
     return () => controller.abort()
   }, [offset, revision])
 
+  const isLoading = !data && !listError
+
   function refresh(nextOffset = offset) {
     setData(null); setListError(''); setOffset(nextOffset); setRevision(v => v + 1)
   }
@@ -60,6 +62,7 @@ export function AdminAccountsPage() {
 
   return <div className="aa-page">
     <div className="ar-heading"><div><h1>Manage administrator accounts</h1><p>Create individual accounts for authorized CITI-Senti personnel.</p></div></div>
+    <div className="ar-notice aa-notice"><IconifyIcon icon="lucide:shield-check" size={32}/><div><b>Restricted access</b><p>New administrators have the same access as existing administrators. Create accounts only for authorized personnel and share credentials privately.</p></div></div>
     <div className="aa-grid">
       <section className="ar-panel aa-create" aria-labelledby="aa-title">
         <h2 id="aa-title">Create an account</h2><p className="ar-subtitle">Enter the new administrator's details below.</p>
@@ -74,11 +77,56 @@ export function AdminAccountsPage() {
         </form>
       </section>
       <section className="ar-panel aa-list" aria-labelledby="aa-list-title">
-        <div className="aa-list-heading"><div><h2 id="aa-list-title">Existing accounts</h2><p className="ar-subtitle">Administrator access and account status.</p></div><button type="button" className="ar-button aa-refresh" onClick={() => refresh()}><IconifyIcon icon="lucide:refresh-cw" size={17}/> Refresh</button></div>
-        {listError ? <div className="ar-error" role="alert">{listError} <button type="button" className="ar-text-button" onClick={() => refresh()}>Retry</button></div> : !data ? <p className="ar-empty" role="status">Loading accounts…</p> : <>
-          {data.accounts.length ? <div className="ar-table-wrap"><table className="ar-table aa-table"><thead><tr><th scope="col">Administrator</th><th scope="col">Status</th><th scope="col">Created</th></tr></thead><tbody>{data.accounts.map(account => <tr key={account.user_id}><td><strong>{account.full_name}</strong><span className="aa-username">{account.username}</span></td><td><span className={`ar-status${account.is_active ? ' ar-status-approved' : ''}`}>{account.is_active ? 'Active' : 'Inactive'}</span></td><td>{formatDate(account.created_at)}</td></tr>)}</tbody></table></div> : <p className="ar-empty">No accounts on this page.</p>}
-          <div className="aa-pagination"><span>Page {offset / ACCOUNT_PAGE_SIZE + 1}</span><button className="ar-button" disabled={offset === 0} onClick={() => refresh(Math.max(0, offset - ACCOUNT_PAGE_SIZE))}>Previous</button><button className="ar-button" disabled={!data.has_more} onClick={() => refresh(offset + ACCOUNT_PAGE_SIZE)}>Next</button></div>
-        </>}
+        <div className="aa-list-heading">
+          <div><h2 id="aa-list-title">Existing accounts</h2><p className="ar-subtitle">Administrator access and account status.</p></div>
+          <button type="button" className="ar-button aa-refresh" disabled={isLoading} onClick={() => refresh()}>
+            <IconifyIcon icon="lucide:refresh-cw" size={17}/> Refresh
+          </button>
+        </div>
+        <span className="aa-sr-only" role="status">{isLoading ? 'Loading accounts…' : data ? 'Accounts loaded.' : ''}</span>
+        {listError ? (
+          <div className="ar-error" role="alert">
+            {listError} <button type="button" className="ar-text-button" onClick={() => refresh()}>Retry</button>
+          </div>
+        ) : (
+          <div aria-busy={isLoading}>
+            <div className="ar-table-wrap">
+              <table className="ar-table aa-table">
+                <colgroup><col className="aa-col-name"/><col className="aa-col-status"/><col className="aa-col-date"/></colgroup>
+                <thead><tr><th scope="col">Administrator</th><th scope="col">Status</th><th scope="col">Created</th></tr></thead>
+                <tbody>
+                  {isLoading ? (
+                    Array.from({ length: 3 }, (_, i) => (
+                      <tr key={`skeleton-${i}`} className="aa-skeleton-row" aria-hidden="true">
+                        <td>
+                          <span className="aa-skeleton aa-skeleton-name"/>
+                          <span className="aa-skeleton aa-skeleton-username"/>
+                        </td>
+                        <td><span className="aa-skeleton aa-skeleton-status"/></td>
+                        <td><span className="aa-skeleton aa-skeleton-date"/></td>
+                      </tr>
+                    ))
+                  ) : data?.accounts.length ? (
+                    data.accounts.map(account => (
+                      <tr key={account.user_id}>
+                        <td><strong>{account.full_name}</strong><span className="aa-username">{account.username}</span></td>
+                        <td><span className={`ar-status${account.is_active ? ' ar-status-approved' : ''}`}>{account.is_active ? 'Active' : 'Inactive'}</span></td>
+                        <td>{formatDate(account.created_at)}</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr><td colSpan={3}><p className="ar-empty">No accounts on this page.</p></td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div className="aa-pagination">
+              <span>Page {offset / ACCOUNT_PAGE_SIZE + 1}</span>
+              <button type="button" className="ar-button" disabled={isLoading || offset === 0} onClick={() => refresh(Math.max(0, offset - ACCOUNT_PAGE_SIZE))}>Previous</button>
+              <button type="button" className="ar-button" disabled={isLoading || !data?.has_more} onClick={() => refresh(offset + ACCOUNT_PAGE_SIZE)}>Next</button>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   </div>
