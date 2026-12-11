@@ -24,3 +24,48 @@
 .aa-notice { align-items: center; }
 @media (max-width: 1150px) { .aa-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .aa-page, .aa-grid { gap: 14px; } .aa-actions > button { flex: 1 1 auto; padding-inline: 12px; } }
+
+/* Keep column widths consistent between skeleton and loaded rows. */
+.aa-table { table-layout: fixed; min-width: 350px; }
+.aa-col-name { width: 44%; }
+.aa-col-status { width: 25%; }
+.aa-col-date { width: 31%; }
+.aa-table td[colspan] .ar-empty { padding: 12px 0; }
+
+/* Table-shaped loading placeholders use the portal's muted green palette. */
+.aa-skeleton {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+  background: #e5ebe6;
+  background-image: linear-gradient(100deg, transparent 20%, #f3f6f3 50%, transparent 80%);
+  background-size: 220% 100%;
+  animation: aa-skeleton-shimmer 1.6s ease-in-out infinite;
+}
+.aa-skeleton-name { width: 85%; height: 13px; }
+.aa-skeleton-username { width: 60%; height: 11px; margin-top: 7px; }
+.aa-skeleton-status { width: 66px; height: 28px; border-radius: 30px; }
+.aa-skeleton-date { width: 90px; height: 12px; }
+.aa-skeleton-row td { height: 67px; }
+.aa-skeleton-row:nth-child(2) .aa-skeleton-name { width: 72%; }
+.aa-skeleton-row:nth-child(3) .aa-skeleton-name { width: 92%; }
+.aa-skeleton-row:nth-child(3) .aa-skeleton-username { width: 48%; }
+
+@keyframes aa-skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -20% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aa-skeleton { animation: none; background-image: none; }
+}
+.aa-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
