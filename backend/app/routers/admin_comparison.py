@@ -6,9 +6,8 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
-from app.routers.admin_reporting import (
-    admin, database, filters, no_cache, report, report_cte, safe_cell,
-)
+from app.routers.admin_auth import admin, database, no_cache
+from app.routers.admin_reporting import filters, report, report_cte, safe_cell
 
 router = APIRouter(prefix='/api/v1/admin/insights/comparison', tags=['Admin comparison'])
 MAX_TOPICS = 4

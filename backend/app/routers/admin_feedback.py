@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.routers.admin_reporting import admin, database, no_cache, same_site
+from app.routers.admin_auth import admin, database, no_cache, same_site
 
 router = APIRouter(prefix='/api/v1/admin/feedback', tags=['Admin feedback'])
 ReviewStatus = Literal['pending_review', 'approved', 'flagged', 'hidden']
