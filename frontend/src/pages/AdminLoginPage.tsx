@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link, useNavigate } from "react-router";
 import { IconifyIcon } from "../components/IconifyIcon";
 import { PineLandscape } from "../components/PineLandscape";
-import { signInAdmin } from "../services/adminAuth";
+import { getSession, signInAdmin } from "../services/adminAuth";
+import "../components/AdminForm.css";
+import "./AdminLoginPage.css";
 
 const loginSchema = z.object({
-  username: z.string().trim().min(1, "Enter your username."),
-  password: z.string().min(1, "Enter your password."),
+  username: z.string().trim().min(1, "Enter your username.").max(100, "Username is too long."),
+  password: z.string().min(1, "Enter your password.").max(256, "Password is too long."),
 });
 
 type LoginValues = z.infer<typeof loginSchema>;
@@ -17,14 +19,22 @@ type LoginValues = z.infer<typeof loginSchema>;
 const signInErrors = {
   "invalid-credentials":
     "Incorrect username or password. Check both fields and try again.",
+  "rate-limited": "Too many sign-in attempts. Try again in a few minutes.",
   unavailable: "Sign-in is unavailable right now. Try again in a few minutes.",
 } as const;
 
-// TODO: replace with the admin dashboard path once that page is added to `paths`.
 const ADMIN_HOME = "/admin/dashboard";
 
 export function AdminLoginPage() {
   const navigate = useNavigate();
+  const [checking, setChecking] = useState(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    getSession(controller.signal)
+      .then(() => { if (!controller.signal.aborted) navigate(ADMIN_HOME, { replace: true }); })
+      .catch(() => { if (!controller.signal.aborted) setChecking(false); });
+    return () => controller.abort();
+  }, [navigate]);
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -98,6 +108,7 @@ export function AdminLoginPage() {
               onSubmit={handleSubmit(onSubmit)}
               noValidate
             >
+              {checking && <p className="admin-login-session" role="status">Checking administrator session…</p>}
               {formError && (
                 <div className="admin-login-alert" role="alert">
                   <IconifyIcon icon="lucide:badge-alert" size={18} />
@@ -111,6 +122,8 @@ export function AdminLoginPage() {
                   id="admin-username"
                   type="text"
                   autoComplete="username"
+                  maxLength={100}
+                  disabled={checking || isSubmitting}
                   autoCapitalize="none"
                   spellCheck={false}
                   aria-invalid={errors.username ? true : undefined}
@@ -133,6 +146,8 @@ export function AdminLoginPage() {
                     id="admin-password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
+                    maxLength={256}
+                    disabled={checking || isSubmitting}
                     aria-invalid={errors.password ? true : undefined}
                     aria-describedby={
                       errors.password ? "admin-password-error" : undefined
@@ -149,7 +164,7 @@ export function AdminLoginPage() {
                     onClick={() => setShowPassword((value) => !value)}
                   >
                     <IconifyIcon
-                      icon={showPassword ? "lucide:eye" : "lucide:eye-closed"}
+                      icon={showPassword ? "lucide:eye-off" : "lucide:eye"}
                       size={22}
                     />
                   </button>
@@ -164,7 +179,7 @@ export function AdminLoginPage() {
               <button
                 className="admin-login-submit"
                 type="submit"
-                disabled={isSubmitting}
+                disabled={checking || isSubmitting}
               >
                 <IconifyIcon icon="lucide:arrow-right" size={18} />
                 {isSubmitting ? "Logging in…" : "Log in"}
