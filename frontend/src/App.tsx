@@ -4,6 +4,7 @@ import { paths } from "./components/Sidebar";
 import { AspectCategoriesPage } from "./pages/AspectCategoriesPage";
 import { HowItWorksPage } from "./pages/HowItWorksPage";
 import { AboutPage } from "./pages/AboutPage";
+import { AdminAccountsPage } from "./pages/AdminAccountsPage";
 import { AdminLoginPage } from "./pages/AdminLoginPage";
 import { PublicInsightsPage } from "./pages/PublicInsightsPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
@@ -25,6 +26,7 @@ function App() {
           <Route path="/admin" element={<Navigate replace to="/admin/dashboard" />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/insights" element={<AdminPolicyInsightsPage />} />
+          <Route path="/admin/accounts" element={<AdminAccountsPage />} />
           <Route path="/admin/feedback" element={<AdminFeedbackQueuePage />} />
         </Route>
         <Route
