@@ -73,9 +73,10 @@ This tree highlights the analysis feature and shared foundations, not every file
 | `/explore/aspects` | Aspect reference | Implemented |
 | `/explore/how-it-works` | Workflow and limitations | Implemented |
 | `/explore/about` | Research overview | Implemented |
-| `/admin/login` | Administrator sign-in | UI and API client present; authentication backend not in the inspected snapshot |
+| `/admin/login` | Administrator sign-in | Dedicated page and authentication router |
+| `/admin/accounts` | Administrator account provisioning | Protected page and account API |
 
-Only `GET /api/v1/health` and `POST /api/v1/analysis` are registered in the inspected backend. Frontend clients anticipate `GET /api/v1/insights/filters`, `GET /api/v1/insights`, and `POST /api/v1/admin/login`; these are not verified live endpoints in that snapshot. Update this table after integrating teammate branches. Do not implement alternate endpoints solely to match documentation.
+The administrator authentication and account routes are registered in `app/main.py`. See [Administrator authentication and accounts](ADMIN_ACCOUNTS.md) for endpoint contracts and setup. Other sections of this architecture document describe the earlier analysis integration snapshot.
 
 ## Analysis implementation responsibilities
 
