@@ -14,21 +14,10 @@ export type SourceCount = { source: FeedbackOrigin; count: number }
 export type Report = { summary: Summary; sources: SourceCount[]; aspects: Aspect[]; monthly: Month[]; generated_at: string }
 export type Overview = { summary: Summary; sources: SourceCount[]; aspects: Aspect[]; review: { pending: number; flagged: number; hidden: number }; recent: Recent[]; topics: { name: string; count: number }[] }
 export type Options = { topics: { id: number; name: string }[]; initiatives: { topic_id: number | null; name: string }[]; languages: string[]; aspects: { code: string; name: string }[]; record_export_enabled: boolean }
-const base = '/api/v1/admin'
-export class AdminRequestError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status } }
-async function request(path: string, init?: RequestInit) {
-  const res = await fetch(base + path, { ...init, credentials: 'same-origin', cache: 'no-store' })
-  if (!res.ok) {
-    if (res.status === 401 && path !== '/session') window.dispatchEvent(new Event('citi-admin-expired'))
-    const body = await res.json().catch(() => null)
-    throw new AdminRequestError(res.status, typeof body?.detail === 'string' ? body.detail : `Request failed (${res.status}).`)
-  }
-  return res
-}
+import { adminRequest as request } from './adminAuth'
+export { AdminRequestError, getSession, logout } from './adminAuth'
 async function json<T>(path: string, signal?: AbortSignal): Promise<T> { return (await request(path, { signal })).json() as Promise<T> }
 function query(f: Filters) { return new URLSearchParams({ ...(f.topic ? { topic_id: f.topic } : {}), initiative: f.initiative, language: f.language, range: f.range, aspect: f.aspect, sentiment: f.sentiment }) }
-export const getSession = (signal?: AbortSignal) => json<{ user_id: number; full_name: string }>('/session', signal)
-export const logout = () => request('/logout', { method: 'POST' })
 export const getOverview = (signal?: AbortSignal) => json<Overview>('/overview', signal)
 export const getOptions = (signal?: AbortSignal) => json<Options>('/insights/filters', signal)
 export const getReport = (f: Filters, signal?: AbortSignal) => json<Report>('/insights?' + query(f), signal)
