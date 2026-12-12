@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
 from app.ml.labels import ASPECT_CODES
+from app.routers.share_analysis_signature import sign_analysis
 from app.ml.service import AnalysisService, ModelUnavailable, service
 
 router = APIRouter(prefix="/api/v1", tags=["Analysis"])
@@ -80,7 +81,9 @@ def analyze(
 ) -> AnalysisResponse:
     response.headers["Cache-Control"] = "no-store"
     try:
-        return AnalysisResponse.model_validate(engine.predict(request.comment))
+        result = AnalysisResponse.model_validate(engine.predict(request.comment))
+        response.headers["X-Share-Analysis-Signature"] = sign_analysis(result.model_dump())
+        return result
     except ModelUnavailable:
         raise HTTPException(status_code=503, detail="Analysis model is unavailable.", headers={"Cache-Control": "no-store"}) from None
     except Exception:

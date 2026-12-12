@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import type { AnalysisResult } from "../services/analysis";
 import { AnalysisFlowContext } from "./AnalysisFlowContext";
 import { useLocation } from "react-router";
 import { Sidebar, useSidebarState } from "./Sidebar";
@@ -9,7 +10,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const sidebar = useSidebarState();
   const location = useLocation();
   const [resultsVisible, setResultsVisible] = useState(false);
-  const [contributionDraft, setContributionDraft] = useState<string | null>(null);
+  const [contributionDraft, setContributionDraft] = useState<AnalysisResult | null>(null);
   useEffect(() => {
     if (location.pathname !== "/contribute-feedback") setContributionDraft(null);
   }, [location.pathname]);

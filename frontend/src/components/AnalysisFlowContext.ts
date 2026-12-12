@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react'
+import type { AnalysisResult } from '../services/analysis'
 
 type AnalysisFlow = {
   setResultsVisible: (visible: boolean) => void
-  contributionDraft: string | null
-  setContributionDraft: (comment: string | null) => void
+  contributionDraft: AnalysisResult | null
+  setContributionDraft: (result: AnalysisResult | null) => void
 }
 
 export const AnalysisFlowContext = createContext<AnalysisFlow | null>(null)

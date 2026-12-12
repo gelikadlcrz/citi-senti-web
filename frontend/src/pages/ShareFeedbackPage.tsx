@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { useAnalysisFlow } from '../components/AnalysisFlowContext'
 import { IconifyIcon } from '../components/IconifyIcon'
 import { COMMENT_LIMIT } from '../services/analysis'
+import { getAspectName, sentimentLabels, truncationNotice } from '../services/analysisResults'
 import { getShareFeedbackOptions, submitShareFeedback } from '../services/shareFeedback'
 import type { ShareFeedbackOptions, ShareFeedbackResult } from '../services/shareFeedback'
 import './ShareFeedbackPage.css'
@@ -39,7 +40,8 @@ function CredentialRow({ label, value, privateCode = false }: { label: string; v
 export function ShareFeedbackPage() {
   const [activeTab, setActiveTab] = useState<'submit' | 'manage'>('submit')
   const { contributionDraft, setContributionDraft } = useAnalysisFlow()
-  const [comment, setComment] = useState(() => contributionDraft ?? '')
+  const [comment, setComment] = useState(() => contributionDraft?.comment ?? '')
+  const [analysis, setAnalysis] = useState(() => contributionDraft)
   const [topic, setTopic] = useState('')
   const [policy, setPolicy] = useState('')
   const [language, setLanguage] = useState('')
@@ -65,7 +67,7 @@ export function ShareFeedbackPage() {
     return () => { controller.abort(); request.current?.abort() }
   }, [])
   function reset() {
-    setComment(''); setTopic(''); setPolicy(''); setLanguage(''); setConsent(false); setSuccess(null); setError(''); setNotice(false); setNoticeConsent(false)
+    setComment(''); setAnalysis(null); setTopic(''); setPolicy(''); setLanguage(''); setConsent(false); setSuccess(null); setError(''); setNotice(false); setNoticeConsent(false)
   }
   const canSubmit = consent && !!options && !!comment.trim() && count <= COMMENT_LIMIT && !busy && !success
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -87,7 +89,13 @@ export function ShareFeedbackPage() {
     const controller = new AbortController()
     request.current = controller; setBusy(true); setError(''); setSuccess(null)
     try {
-      const result = await submitShareFeedback({ comment, topic_id: topic ? Number(topic) : null, policy_reference: policy, language: language || null, consent: true }, controller.signal)
+      const handoff = analysis && analysis.comment === comment ? analysis : null
+      if (handoff && !handoff.share_signature) throw new Error('Analysis verification is unavailable. Please analyze your comment again.')
+      const transferred = handoff ? {
+        analysis: { comment: handoff.comment, predictions: handoff.predictions, model_version: handoff.model_version, mode: handoff.mode, truncation: handoff.truncation },
+        analysis_signature: handoff.share_signature,
+      } : {}
+      const result = await submitShareFeedback({ ...transferred, comment, topic_id: topic ? Number(topic) : null, policy_reference: policy, language: language || null, consent: true }, controller.signal)
       if (!controller.signal.aborted) setSuccess(result)
     } catch (e) {
       if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Submission could not be confirmed.')
@@ -142,7 +150,14 @@ type="button"
             <label htmlFor="share-language">Self-reported language (optional)</label>
             <select id="share-language" value={language} onChange={e => { setLanguage(e.target.value); setSuccess(null) }}><option value="">Select a language</option>{options?.languages.map(l => <option key={l}>{l}</option>)}</select>
             <label htmlFor="share-comment">Your Feedback</label>
-            <div className="share-textarea"><textarea id="share-comment" required value={comment} aria-describedby="share-count" onChange={e => { setComment(Array.from(e.target.value).slice(0, COMMENT_LIMIT).join('')); setSuccess(null) }} placeholder="Enter a comment about a Baguio City policy, program, or service..."/><span id="share-count">{count.toLocaleString('en-US')} / 1,000</span></div>
+            <div className="share-textarea"><textarea id="share-comment" required value={comment} aria-describedby="share-count" onChange={e => { setComment(Array.from(e.target.value).slice(0, COMMENT_LIMIT).join('')); setAnalysis(null); setSuccess(null) }} placeholder="Enter a comment about a Baguio City policy, program, or service..."/><span id="share-count">{count.toLocaleString('en-US')} / 1,000</span></div>
+            {!analysis && <p role="status">Feedback will be analyzed by the configured live ACD and ACSA models on submission.</p>}
+            {analysis && <section aria-label="Transferred analysis results">
+              <p role="status">Existing analysis will be saved with this feedback ({analysis.predictions.length} detected aspects). Editing the comment will require a new analysis on submission.</p>
+              <p>Model version: {analysis.model_version}</p>
+              {analysis.predictions.length > 0 ? <ul>{analysis.predictions.map(prediction => <li key={prediction.aspect_code}>{getAspectName(prediction.aspect_code)} — {sentimentLabels[prediction.sentiment]}</li>)}</ul> : <p>No supported aspects detected.</p>}
+              {truncationNotice(analysis) && <p>{truncationNotice(analysis)}</p>}
+            </section>}
             <div className="share-consent share-review-consent">
               <input id="share-review-consent" type="checkbox" checked={consent} aria-labelledby="share-review-copy" onChange={event => { if (event.target.checked) openNotice(); else setConsent(false) }}/>
               <div id="share-review-copy"><label htmlFor="share-review-consent">I have read the </label><button type="button" className="share-link" onClick={openNotice}>Privacy Notice</button><label htmlFor="share-review-consent"> and consent to the collection, storage, and processing of this feedback.</label></div>

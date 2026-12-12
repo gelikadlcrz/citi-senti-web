@@ -10,9 +10,11 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException, Response
 from psycopg.rows import dict_row
 from pwdlib import PasswordHash
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.ml.service import service
+from app.routers.analysis import AnalysisResponse
+from app.routers.share_analysis_signature import verify_analysis
 
 router = APIRouter(prefix='/api/v1/share-feedback', tags=['Share Feedback'])
 LANGUAGES = ['English', 'Tagalog', 'Ilocano', 'Code-Switched', 'Not Specified']
@@ -47,6 +49,20 @@ class ShareFeedbackRequest(BaseModel):
     policy_reference: str = Field(default='', max_length=255)
     language: Literal['English', 'Tagalog', 'Ilocano', 'Code-Switched', 'Not Specified'] | None = None
     consent: Literal[True]
+    analysis: AnalysisResponse | None = None
+    analysis_signature: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def validate_analysis_handoff(self):
+        if self.analysis is None and self.analysis_signature is None:
+            return self
+        if (self.analysis is None or self.analysis_signature is None
+                or self.analysis.comment != self.comment
+                or len(self.analysis.model_version) > 100
+                or not self.analysis.model_version.strip()
+                or not verify_analysis(self.analysis.model_dump(), self.analysis_signature)):
+            raise ValueError("Invalid analysis handoff. Analyze the comment again.")
+        return self
 
     @field_validator('consent', mode='before')
     @classmethod
@@ -126,15 +142,15 @@ def save_analysis(submission_id, result, revision=1):
                 VALUES (%s, %s, %s, %s)''',
                 (submission_id, item['aspect_code'],
                 item['sentiment'], revision))
-            cur.execute('''UPDATE public.feedback_submissions
-                SET analysis_status = 'completed',
-                    analysis_error = NULL,
-                    analyzed_at = now(),
-                    model_version = %s
-                WHERE submission_id = %s AND comment_revision = %s
-                AND source = 'citizen_submission'
-                AND analysis_status = 'processing' ''',
-                (version, submission_id, revision))
+        cur.execute('''UPDATE public.feedback_submissions
+            SET analysis_status = 'completed',
+                analysis_error = NULL,
+                analyzed_at = now(),
+                model_version = %s
+            WHERE submission_id = %s AND comment_revision = %s
+            AND source = 'citizen_submission'
+            AND analysis_status = 'processing' ''',
+            (version, submission_id, revision))
         if cur.rowcount != 1:
             raise RuntimeError('Submission changed.')
     return True
@@ -171,7 +187,9 @@ def submit_feedback(payload: ShareFeedbackRequest, response: Response):
     # No transaction or connection is held during blocking model inference.
     status = 'unknown'
     try:
-        if save_analysis(submission_id, service.predict(payload.comment)):
+        result = (payload.analysis.model_dump() if payload.analysis is not None
+                  else service.predict(payload.comment))
+        if save_analysis(submission_id, result):
             status = 'completed'
     except Exception:
         # The initial submission is already committed; return its credentials even

@@ -6,6 +6,7 @@ export type AnalysisResult = {
   comment: string
   predictions: AspectPrediction[]
   model_version: string
+  share_signature?: string
   mode: 'live'
   truncation: { acd: boolean; acsa_aspects: string[] }
 }
@@ -58,5 +59,6 @@ export async function analyzeComment(comment: string, signal: AbortSignal): Prom
   try { data = await response.json() }
   catch { throw new Error('The analysis service returned an invalid response. Please try again.') }
   if (!isAnalysisResult(data) || data.comment !== comment) throw new Error('The analysis service returned an invalid result. Please try again.')
-  return data
+  const signature = response.headers.get('X-Share-Analysis-Signature')
+  return { ...data, share_signature: signature ?? undefined }
 }

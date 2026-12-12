@@ -1,3 +1,4 @@
+import os
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -34,6 +35,84 @@ class ShareFeedbackTests(unittest.TestCase):
             .cursor.return_value.__enter__.return_value
         )
         return manager, cursor
+
+    def test_analyze_then_submit_reuses_signed_result(self):
+        from app.routers.analysis import router, get_analysis_service
+        app = FastAPI()
+        app.include_router(router)
+        app.include_router(sf.router)
+        engine = MagicMock()
+        result = {'comment': self.payload['comment'], 'model_version': 'test',
+                  'predictions': [{'aspect_code': 'A01', 'sentiment': 'positive'},
+                                  {'aspect_code': 'A02', 'sentiment': 'negative'}],
+                  'mode': 'live', 'truncation': {'acd': False, 'acsa_aspects': []}}
+        engine.predict.return_value = result
+        app.dependency_overrides[get_analysis_service] = lambda: engine
+        with TestClient(app) as client:
+            analyzed = client.post('/api/v1/analysis', json={'comment': result['comment']})
+            self.assertEqual(analyzed.status_code, 200)
+            payload = {**self.payload, 'analysis': analyzed.json(),
+                       'analysis_signature': analyzed.headers['X-Share-Analysis-Signature']}
+            with (patch.object(sf, 'create_submission', return_value=42) as create,
+                  patch.object(sf, 'save_analysis', return_value=True) as save,
+                  patch.object(sf.service, 'predict') as predict):
+                response = client.post(self.base + '/submit', json=payload)
+                self.assertEqual(response.status_code, 201)
+                self.assertEqual(response.json()['analysis_status'], 'completed')
+                save.assert_called_once_with(42, result)
+                predict.assert_not_called()
+                create.assert_called_once()
+                create.reset_mock()
+                for invalid in ({**payload, 'comment': 'Edited'},
+                                {**payload, 'analysis_signature': '0' * 64},
+                                {**payload, 'analysis_signature': None},
+                                {**payload, 'analysis': {**result, 'predictions': []}}):
+                    self.assertEqual(client.post(self.base + '/submit', json=invalid).status_code, 422)
+                create.assert_not_called()
+        engine.predict.assert_called_once_with(result['comment'])
+
+    @unittest.skipUnless(os.getenv('CITI_TEST_LIVE_MODEL') == '1',
+                         'Requires configured local trained model checkpoints')
+    def test_live_model_share_handoff(self):
+        from app.routers.analysis import router, get_analysis_service
+        from app.ml.service import service
+        self.assertIs(get_analysis_service(), service)
+        self.assertIs(sf.service, service)
+        app = FastAPI()
+        app.include_router(router)
+        app.include_router(sf.router)
+        # Real ACD/ACSA service; no real database writes or citizen data.
+        comment = 'Public transportation is affordable, but traffic enforcement is poor.'
+        with TestClient(app) as client, patch.object(service, 'predict', wraps=service.predict) as predict:
+            analyzed = client.post('/api/v1/analysis', json={'comment': comment})
+            self.assertEqual(analyzed.status_code, 200, analyzed.text)
+            result = analyzed.json()
+            self.assertEqual(result['mode'], 'live')
+            self.assertEqual(result['comment'], comment)
+            self.assertTrue(result['model_version'])
+            payload = {'comment': comment, 'consent': True, 'analysis': result,
+                       'analysis_signature': analyzed.headers['X-Share-Analysis-Signature']}
+            with (patch.object(sf, 'create_submission', return_value=42),
+                  patch.object(sf, 'save_analysis', return_value=True) as save):
+                response = client.post(self.base + '/submit', json=payload)
+                self.assertEqual(response.status_code, 201, response.text)
+                self.assertEqual(response.json()['analysis_status'], 'completed')
+                save.assert_called_once_with(42, result)
+            predict.assert_called_once_with(comment)
+
+    def test_zero_and_multiple_predictions_complete_once(self):
+        for predictions in ([], [{'aspect_code': 'A01', 'sentiment': 'positive'},
+                                 {'aspect_code': 'A02', 'sentiment': 'negative'}]):
+            with self.subTest(predictions=predictions):
+                manager, cursor = self.fake_connection()
+                cursor.fetchone.return_value = {'submission_id': 42}
+                cursor.rowcount = 1
+                with patch.object(sf, 'get_connection', return_value=manager):
+                    self.assertTrue(sf.save_analysis(42, {'model_version': 'test', 'predictions': predictions}))
+                calls = cursor.execute.call_args_list
+                self.assertEqual(len(calls), len(predictions) + 2)
+                self.assertEqual(sum('UPDATE public.feedback_submissions' in c.args[0] for c in calls), 1)
+                self.assertEqual(calls[-1].args[1], ('test', 42, 1))
 
     def test_options(self):
         manager, cursor = self.fake_connection()

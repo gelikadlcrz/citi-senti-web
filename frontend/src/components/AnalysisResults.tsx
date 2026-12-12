@@ -34,8 +34,8 @@ export function AnalysisResults({ result, onClear }: { result: AnalysisResult; o
   }
 
   function contribute() {
-    // Only the comment is handed off. No submission or database write happens here.
-    setContributionDraft(result.comment)
+    // The comment and its existing analysis are handed off. No submission or database write happens here.
+    setContributionDraft(result)
     navigate(paths.contribute)
   }
 
