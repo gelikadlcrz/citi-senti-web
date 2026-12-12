@@ -20,7 +20,7 @@ export type FilterOptions = {
 export type InsightsData = {
   /** True when fewer than `min_group_size` submissions match; counts are withheld for privacy. */
   suppressed: boolean;
-  data_scope: "approved_citizen" | "approved_citizen_and_research" | "development_research_preview";
+  data_scope: "approved_citizen_and_research";
   min_group_size: number;
   summary: {
     eligible_submissions: number;

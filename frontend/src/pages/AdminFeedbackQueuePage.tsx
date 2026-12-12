@@ -156,7 +156,9 @@ function FeedbackDetails({ record, topics, onModerate, onPolicyUpdate, canWrite,
             <button className="ar-button" onClick={() => onModerate('flagged')} disabled={!canWrite || busy || record.moderation_status === 'flagged'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg> Flag</button>
             <button className="ar-button fq-hide" onClick={() => onModerate('hidden')} disabled={!canWrite || busy || record.moderation_status === 'hidden'}><IconifyIcon icon="lucide:shield" size={17} /> Hide</button>
           </div>
-          {record.analysis_status !== 'completed' && <p className="fq-muted">Moderation and processing are independent. Approval alone does not make unfinished analyses eligible for public insights.</p>}
+          <p className="fq-muted">Only approved, completed feedback contributes to Public Insights. Flagging or hiding feedback removes it from public statistics. Individual comments are not published.</p>
+          {record.source === 'research_corpus' && <p className="fq-muted">Approve research feedback only if it is authorized for public aggregate reporting.</p>}
+          {record.analysis_status !== 'completed' && <p className="fq-muted">Approval alone does not make unfinished analyses eligible for Public Insights.</p>}
         </div>
       </div>
     </section>

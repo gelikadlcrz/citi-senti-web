@@ -76,7 +76,7 @@ export function PublicInsightsPage() {
     <div className="insights-page">
       <div className="explore-heading-copy insights-heading">
         <h1>Explore the collected feedback</h1>
-        <p>Filter by topic, aspect, sentiment, or time period. Individual comments are not published.</p>
+        <p>Explore statistics from approved, analyzed feedback. Filter by topic, aspect, sentiment, or time period. Individual comments are not published.</p>
       </div>
 
       <section className="insights-filters panel" aria-label="Filters">
@@ -97,12 +97,6 @@ export function PublicInsightsPage() {
         </FilterSelect>
       </section>
 
-      {data?.data_scope === 'development_research_preview' && (
-        <aside className="insights-caution" role="note">
-          <IconifyIcon icon="lucide:flask-conical" size={26} />
-          <div><h2>Development research preview</h2><p>Includes analyzed research corpus records awaiting application moderation, alongside approved citizen submissions. For authorized local demonstration only; not official public statistics.</p></div>
-        </aside>
-      )}
       {options.isError && (
         <section className="insights-message panel" role="alert">
           <h2>Filter options couldn’t load</h2>
@@ -137,7 +131,7 @@ export function PublicInsightsPage() {
             <section className="insights-message panel">
               <span className="icon-frame"><IconifyIcon icon="lucide:info" size={26} /></span>
               <h2>No feedback matches these filters</h2>
-              <p>No completed, eligible feedback matches this selection. Try a longer date range or clear the other filters.</p>
+              <p>No approved, completed feedback matches this selection. Try a longer date range or clear the other filters.</p>
             </section>
           ) : (
             <div className="insights-charts">
@@ -152,9 +146,7 @@ export function PublicInsightsPage() {
         <IconifyIcon icon="lucide:info" size={26} />
         <div>
           <h2>Interpret with care</h2>
-          <p>{data?.data_scope === 'development_research_preview' || data?.data_scope === 'approved_citizen_and_research'
-            ? 'These statistics may combine research corpus records and voluntary citizen submissions. They are not a representative survey of Baguio City residents.'
-            : 'These are voluntary-sample statistics, not a representative survey of Baguio City residents.'}</p>
+          <p>These statistics may combine approved research corpus records and voluntary citizen submissions. They are not a representative survey of Baguio City residents.</p>
         </div>
       </aside>
     </div>
