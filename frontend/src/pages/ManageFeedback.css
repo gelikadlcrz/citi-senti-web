@@ -1,19 +1,4 @@
 /* Manage My Feedback — scoped to the citizen management interface. */
-.page-main:has(.share-panel-manage) {
-  width: 100%;
-}
-
-.share-panel.share-panel-manage {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 25px;
-  border-radius: 28px;
-}
-
-.share-panel-manage .share-tabs {
-  max-width: 590px;
-  margin-bottom: 22px;
-}
-
 .manage-feedback { min-width: 0; }
 .share-panel-manage .manage-feedback h2 {
   font: 700 24px/1.25 var(--serif, Georgia);
@@ -176,12 +161,10 @@
   .manage-footer .share-actions { margin-left: auto; }
 }
 @media (max-width: 600px) {
-  .share-panel.share-panel-manage { padding: 16px; border-radius: 20px; }
   .share-feedback .manage-credentials, .manage-details { grid-template-columns: 1fr; gap: 16px; }
   .manage-credentials .share-actions button { width: 100%; }
   .manage-feedback .manage-comment { padding: 22px; min-height: 180px; }
   .manage-details { padding: 20px 4px 8px; }
   .manage-footer .share-actions { width: 100%; margin-left: 0; }
   .manage-footer .share-actions button { flex: 1 1 auto; }
-  .share-panel-manage .share-tabs button { font-size: 14px; }
 }

@@ -121,10 +121,9 @@ export function ShareFeedbackPage() {
   className={`panel share-panel ${
     activeTab === 'manage' ? 'share-panel-manage' : ''
   }`}>
-  <div className="share-left">
-        <div className="share-tabs" role="group" aria-label="Feedback mode">
+      <div className="share-tabs" role="group" aria-label="Feedback mode">
         <button
-type="button"
+          type="button"
           aria-pressed={activeTab === 'submit'}
           onClick={() => setActiveTab('submit')}
         >
@@ -140,8 +139,7 @@ type="button"
           Manage my Feedback
         </button>
       </div>
-        {activeTab === 'submit' ? (
-        <form onSubmit={submit} aria-busy={busy}>
+        <form className="share-submit-form" onSubmit={submit} aria-busy={busy} inert={activeTab !== 'submit'}>
           <fieldset disabled={busy || success !== null}>
             <label htmlFor="share-topic">Policy / Public Issue-topic (Optional)</label>
             <select id="share-topic" value={topic} onChange={e => { setTopic(e.target.value); setSuccess(null) }}><option value="">Select a topic</option>{options?.topics.map(t => <option key={t.topic_id} value={t.topic_id}>{t.topic_name}</option>)}</select>
@@ -166,16 +164,12 @@ type="button"
           </fieldset>
                     {error && <p role="alert">{error}</p>}
         </form>
-        ) : (
-          <ManageFeedback />
-        )}
-      </div>
-    {activeTab === 'submit' && (
-  <aside className="share-aside">
+    {activeTab === 'manage' && <ManageFeedback />}
+  <aside className="share-aside" inert={activeTab !== 'submit'}>
   <article><h3><IconifyIcon icon="lucide:shield" size={25}/>Before you submit</h3><p>Contributed comments are stored for authorized review. Public Insights is intended to show aggregated results only.</p></article>
         <article><h3><IconifyIcon icon="lucide:lock" size={25}/>Manage without an account</h3><p>Successful submissions receive a reference number and a private access code. Keep both safe.</p></article>
         <article><h3><IconifyIcon icon="lucide:info" size={25}/>Important distinction</h3><p>A temporary analysis is not a saved contribution. Only feedback submitted with explicit consent enters the review workflow.</p></article>
-      </aside>)}
+      </aside>
     </div>
     {notice && <ShareModal title="Privacy Notice & Consent" onCancel={closeNotice}>
       <p className="share-modal-lead">Please review how your feedback will be collected, processed, and stored before submission.</p>
