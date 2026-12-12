@@ -4,21 +4,20 @@ Run from backend: python -m scripts.check_public_insights
 """
 from fastapi import HTTPException
 
-from app.routers.insights import MIN_GROUP_SIZE, build_cte, data_scope, database
+from app.routers.insights import MIN_GROUP_SIZE, build_cte, database
 
 
 def main():
     try:
-        scope = data_scope()
         with database() as conn:
-            print(f'Public Insights scope: {scope}')
+            print('Public Insights scope: approved, completed citizen and research feedback')
             print('Source | Moderation | Analysis | Records')
             for row in conn.execute('''SELECT source::text, moderation_status::text,
                 analysis_status::text, count(*) AS records
                 FROM public.feedback_submissions GROUP BY 1,2,3 ORDER BY 1,2,3'''):
                 print(' | '.join(str(row[k]) for k in ('source', 'moderation_status', 'analysis_status', 'records')))
             for date_range in ('all', '30d'):
-                cte, params = build_cte(range_=date_range, scope=scope)
+                cte, params = build_cte(range_=date_range)
                 row = conn.execute(cte + ''' SELECT (SELECT count(*) FROM eligible) AS submissions,
                     (SELECT count(*) FROM predictions) AS predictions''', params).fetchone()
                 print(f'{date_range}: {row["submissions"]} eligible submissions; {row["predictions"]} valid aspect predictions')
