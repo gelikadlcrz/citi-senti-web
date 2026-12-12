@@ -13,6 +13,7 @@ import psycopg
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from psycopg.rows import dict_row
+from psycopg.conninfo import conninfo_to_dict
 
 load_dotenv(Path(__file__).resolve().parents[2] / '.env')
 
@@ -20,11 +21,10 @@ router = APIRouter(prefix='/api/v1/insights', tags=['Public insights'])
 
 # Fewer matching submissions than this -> counts are withheld (privacy).
 MIN_GROUP_SIZE = max(1, int(os.getenv('PUBLIC_INSIGHTS_MIN_GROUP_SIZE', '5')))
-# Research-corpus records are not voluntary citizen submissions, so they are
-# excluded from public statistics unless the team explicitly turns this on.
-INCLUDE_RESEARCH = os.getenv('PUBLIC_INSIGHTS_INCLUDE_RESEARCH', 'false').lower() == 'true'
+# Only approved citizen feedback is public by default. Research is opt-in.
 TOP_ASPECTS = 5
-CACHE = 'public, max-age=60'
+# Moderation changes must not leave publicly cached statistics behind.
+CACHE = 'no-store'
 
 RANGES = {'7d': '6 days', '30d': '29 days', '90d': '89 days', '12m': '12 months'}
 
@@ -43,25 +43,58 @@ def database():
         raise HTTPException(503, 'Statistics are unavailable right now.') from None
 
 
+def data_scope():
+    """Return the configured reporting scope; refuse unsafe preview configuration."""
+    if os.getenv('PUBLIC_INSIGHTS_PREVIEW_RESEARCH', 'false').lower() == 'true':
+        dev = os.getenv('DEV_PROJECT_REF')
+        prod = os.getenv('PROD_PROJECT_REF')
+        url = os.getenv('DATABASE_URL')
+        if os.getenv('APP_ENV') != 'development' or not dev or not prod or dev == prod or not url:
+            raise HTTPException(503, 'Research preview requires a separate development database.')
+        try:
+            p = conninfo_to_dict(url)
+        except (psycopg.Error, ValueError):
+            raise HTTPException(503, 'Research preview database is not configured.') from None
+        if (p.get('user') != f'postgres.{dev}'
+                or not p.get('host', '').endswith('.pooler.supabase.com')
+                or p.get('port') != '5432' or p.get('dbname') != 'postgres'
+                or p.get('sslmode') not in ('require', 'verify-ca', 'verify-full')
+                or 'hostaddr' in p or 'service' in p):
+            raise HTTPException(503, 'Research preview requires the development Session pooler.')
+        return 'development_research_preview'
+    if os.getenv('PUBLIC_INSIGHTS_INCLUDE_RESEARCH', 'false').lower() == 'true':
+        return 'approved_citizen_and_research'
+    return 'approved_citizen'
+
+
 def public_filters(
     topic_id: int | None = Query(None, gt=0),
     aspect: str = Query('', pattern=r'^(?:A0[1-9]|A1[01])?$'),
     sentiment: Literal['', 'positive', 'neutral', 'negative'] = '',
-    range_: Literal['7d', '30d', '90d', '12m', 'all'] = Query('30d', alias='range'),
+    range_: Literal['7d', '30d', '90d', '12m', 'all'] = Query('all', alias='range'),
 ):
     return topic_id, aspect, sentiment, range_
 
 
-def build_cte(topic_id=None, aspect='', sentiment='', range_='30d'):
+def build_cte(topic_id=None, aspect='', sentiment='', range_='all', *, scope=None):
     """Return (sql, params) defining two CTEs: `eligible` submissions and their `predictions`."""
-    conditions = [
-        "f.moderation_status = 'approved'",
-        "f.analysis_status = 'completed'",
-        'f.submitted_at <= now()',
-    ]
+    scope = data_scope() if scope is None else scope
+    conditions = ["f.analysis_status = 'completed'", 'f.submitted_at <= now()']
     params: list = []
-    if not INCLUDE_RESEARCH:
-        conditions.append("f.source = 'citizen_submission'")
+    # Keep temporary ADMIN-QA fixtures out of every public reporting scope.
+    conditions.append("substr(f.reference_code, 1, 9) <> 'ADMIN-QA-'")
+    if scope == 'development_research_preview':
+        # Only seeded corpus records may bypass pending-review in this explicit
+        # local preview. Unapproved citizen submissions remain private.
+        conditions.append("((f.source = 'citizen_submission' AND f.moderation_status = 'approved')"
+                          " OR (f.source = 'research_corpus' AND substr(f.reference_code, 1, 5) = 'DEMO-'"
+                          " AND f.moderation_status IN ('approved', 'pending_review')))")
+    elif scope == 'approved_citizen_and_research':
+        conditions.append("f.moderation_status = 'approved'")
+    elif scope == 'approved_citizen':
+        conditions.extend(["f.moderation_status = 'approved'", "f.source = 'citizen_submission'"])
+    else:
+        raise ValueError('Unknown Public Insights scope')
     if topic_id is not None:
         # Same "effective topic" rule as admin reporting: admin assignment wins.
         conditions.append('coalesce(f.admin_topic_id, f.topic_id) = %s')
@@ -126,7 +159,8 @@ def filter_options(response: Response):
 @router.get('')
 def insights(response: Response, selected=Depends(public_filters)):
     response.headers['Cache-Control'] = CACHE
-    cte, params = build_cte(*selected)
+    scope = data_scope()
+    cte, params = build_cte(*selected, scope=scope)
     generated_at = datetime.now(timezone.utc).isoformat()
     with database() as conn:
         summary = conn.execute(cte + """
@@ -139,7 +173,7 @@ def insights(response: Response, selected=Depends(public_filters)):
         if 0 < eligible < MIN_GROUP_SIZE:
             # Too few contributors: say only that results are hidden, not how many there are.
             return {'suppressed': True, 'min_group_size': MIN_GROUP_SIZE, 'summary': empty_summary(),
-                    'sentiments': [], 'top_aspects': [], 'generated_at': generated_at}
+                    'sentiments': [], 'top_aspects': [], 'generated_at': generated_at, 'data_scope': scope}
 
         sentiments = conn.execute(cte + """
             SELECT sentiment, count(*) AS count FROM predictions
@@ -152,4 +186,4 @@ def insights(response: Response, selected=Depends(public_filters)):
             LIMIT %s""", params + [TOP_ASPECTS]).fetchall()
 
     return {'suppressed': False, 'min_group_size': MIN_GROUP_SIZE, 'summary': summary,
-            'sentiments': sentiments, 'top_aspects': top_aspects, 'generated_at': generated_at}
+            'sentiments': sentiments, 'top_aspects': top_aspects, 'generated_at': generated_at, 'data_scope': scope}
