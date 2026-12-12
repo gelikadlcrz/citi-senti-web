@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
+import { FeedbackDetailSkeleton, InlineSkeleton, LoadingStatus, SkeletonRows, ActionLoading } from '../components/AdminSkeleton'
+import { AdminSelect } from '../components/AdminSelect'
 import { IconifyIcon } from '../components/IconifyIcon'
 import { aspects } from '../data/aspects'
 import { feedbackQuery, getFeedbackPage, getFeedbackOptions, getFeedbackDetail, moderateFeedback, saveFeedbackPolicy, initialFeedbackFilters } from '../services/adminFeedback'
 import type { Feedback, FeedbackSummary, ReviewStatus, FeedbackOptions } from '../services/adminFeedback'
 import { AdminRequestError } from '../services/adminReporting'
 
-const PAGE_SIZE = 7
+// Fetch a stable batch. The visible rows are determined by the card height,
+// not by a fixed seven-row layout.
+const PAGE_SIZE = 10
 const reviewLabels: Record<ReviewStatus, string> = {
   pending_review: 'Pending', approved: 'Approved', flagged: 'Flagged', hidden: 'Hidden',
 }
@@ -54,7 +58,7 @@ function FilterMenu({ label, children, active = false }: { label: string; childr
   useEffect(() => {
     if (!open) return
     const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
+      if (!root.current?.contains(event.target as Node) && !(event.target instanceof Element && event.target.closest('[data-admin-select-popup]'))) setOpen(false)
     }
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
@@ -109,8 +113,8 @@ function FeedbackDetails({ record, topics, onModerate, onPolicyUpdate, canWrite,
         <div className="fq-field">
           <h3>Reporting policy / language</h3>
           <p title={record.topic}>{topicLabel(record.topic)} · {record.self_reported_language === 'Code-Switched' ? 'Mixed / Code-switched' : record.self_reported_language || 'Not specified'}</p>
-          <details className="fq-policy">
-            <summary>Policy details & association</summary>
+          <section className="fq-policy fq-policy-open" aria-labelledby="fq-policy-heading">
+            <h3 id="fq-policy-heading">Policy details &amp; association</h3>
             <div className="fq-policy-info">
               <p>Submitted: {formatDate(record.submitted_at)}</p>
               <p>Source: {record.source === 'research_corpus' ? 'Research corpus' : 'Citizen submission'}</p>
@@ -121,17 +125,16 @@ function FeedbackDetails({ record, topics, onModerate, onPolicyUpdate, canWrite,
             </div>
             <form onSubmit={event => { event.preventDefault(); if (canWrite && !busy && associationChanged) onPolicyUpdate(policy.trim(), chosenTopic) }}>
               <label htmlFor="fq-admin-topic">Standardized reporting topic</label>
-              <select id="fq-admin-topic" value={topic} disabled={!canWrite || busy || !topics.length} onChange={event => setTopic(event.target.value)}>
+              <AdminSelect label="Standardized reporting topic" id="fq-admin-topic" value={topic} disabled={!canWrite || busy || !topics.length} onChange={value => setTopic(value)}>
                 <option value="">Use submitted topic ({record.submitted_topic || 'Unassigned'})</option>
                 {topics.filter(t => t.is_active || t.id === record.admin_topic_id).map(t => <option key={t.id} value={String(t.id)}>{t.name}{!t.is_active ? ' (inactive)' : ''}</option>)}
                 {record.admin_topic_id !== null && !topics.some(t => t.id === record.admin_topic_id) && <option value={String(record.admin_topic_id)}>Current association</option>}
-              </select>
+              </AdminSelect>
               <label htmlFor="fq-policy-name">Standardized policy name</label>
               <input id="fq-policy-name" disabled={!canWrite || busy} value={policy} onChange={event => setPolicy(event.target.value)} maxLength={255} placeholder="Enter verified policy or initiative" />
-              <p className="fq-muted">The submitted topic, reference and comment are preserved. This changes administrative reporting only.</p>
               <button className="ar-button" disabled={!canWrite || busy || !associationChanged} type="submit">Save association</button>
             </form>
-          </details>
+          </section>
         </div>
         <div className="fq-field">
           <h3>Detected Aspects <span className="fq-sr-only">(automated predictions)</span></h3>
@@ -150,7 +153,7 @@ function FeedbackDetails({ record, topics, onModerate, onPolicyUpdate, canWrite,
         </div>
         <div className="fq-actions">
           {!canWrite && <p className="fq-muted">Read-only mode: feedback updates are disabled by the server.</p>}
-          {busy && <p role="status" className="fq-muted">Saving update…</p>}
+          {busy && <p role="status" className="fq-muted"><ActionLoading message="Saving update…"/></p>}
           <button className="ar-button ar-primary" onClick={() => onModerate('approved')} disabled={!canWrite || busy || record.moderation_status === 'approved'}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg> Approve Feedback</button>
           <div>
             <button className="ar-button" onClick={() => onModerate('flagged')} disabled={!canWrite || busy || record.moderation_status === 'flagged'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg> Flag</button>
@@ -197,8 +200,31 @@ export function AdminFeedbackQueuePage() {
   const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
   const mutationLock = useRef(false)
+  const detailSlot = useRef<HTMLDivElement>(null)
+  const tableViewport = useRef<HTMLDivElement>(null)
+  const [listHeight, setListHeight] = useState(700)
+
+  // Measure the natural height of the details card (not the grid row), so the
+  // list can follow it without making either panel grow the other one.
+  useEffect(() => {
+    const element = detailSlot.current
+    if (!element) return
+    const measure = () => {
+      const height = Math.max(440, Math.round(element.getBoundingClientRect().height))
+      setListHeight(previous => previous === height ? previous : height)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   const invalidDates = Boolean(filters.from && filters.to && filters.from > filters.to)
   const query = feedbackQuery({ ...filters, status }, page, PAGE_SIZE)
+  useEffect(() => {
+    // Filters and pagination start at the top; moderation refreshes do not
+    // unnecessarily reset the current scroll position.
+    tableViewport.current?.scrollTo({ top: 0 })
+  }, [query])
   const loadOptions = useCallback((signal: AbortSignal) => getFeedbackOptions(signal), [])
   const options = useRemote(`options:${refresh}`, loadOptions)
   const loadList = useCallback((signal: AbortSignal) => getFeedbackPage(query, signal), [query])
@@ -267,46 +293,48 @@ export function AdminFeedbackQueuePage() {
         <div className="fq-filter-main">
           <label className="fq-search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" maxLength={200} aria-label="Search feedback" placeholder="Search feedback or policy reference..." value={filters.search} onChange={e => changeFilter('search', e.target.value)} /></label>
           <FilterMenu label={status ? reviewLabels[status as ReviewStatus] : filters.processing || filters.source ? 'Status: Filtered' : 'Status: All'} active={Boolean(status || filters.processing || filters.source)}>
-            <label>Review status<select value={status} onChange={e => changeFilter('status', e.target.value)}><option value="">All review statuses</option>{Object.entries(reviewLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <label>Processing status<select value={filters.processing} onChange={e => changeFilter('processing', e.target.value)}><option value="">All processing statuses</option>{Object.entries(processingLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}<option value="reanalysis">Reanalysis</option></select></label>
-            <label>Data source<select value={filters.source} onChange={e => changeFilter('source', e.target.value)}><option value="">All sources</option><option value="citizen_submission">Citizen submissions</option><option value="research_corpus">Research corpus</option></select></label>
+            <label>Review status<AdminSelect label="Review status" value={status} onChange={value => changeFilter('status', value)}><option value="">All review statuses</option>{Object.entries(reviewLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</AdminSelect></label>
+            <label>Processing status<AdminSelect label="Processing status" value={filters.processing} onChange={value => changeFilter('processing', value)}><option value="">All processing statuses</option>{Object.entries(processingLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}<option value="reanalysis">Reanalysis</option></AdminSelect></label>
+            <label>Data source<AdminSelect label="Data source" value={filters.source} onChange={value => changeFilter('source', value)}><option value="">All sources</option><option value="citizen_submission">Citizen submissions</option><option value="research_corpus">Research corpus</option></AdminSelect></label>
           </FilterMenu>
           <FilterMenu label={filters.topic ? (filters.topic === '__unspecified' ? 'Unassigned' : topicLabel(options.data?.topics.find(t => String(t.id) === filters.topic)?.name || 'Selected topic')) : 'Policy Topic'} active={Boolean(filters.topic)}>
-            <label>Policy topic<select disabled={!options.data} value={filters.topic} onChange={e => changeFilter('topic', e.target.value)}><option value="">All policy topics</option><option value="__unspecified">Unassigned / General feedback</option>{options.data?.topics.map(topic => <option key={topic.id} value={String(topic.id)}>{topic.name}{!topic.is_active ? ' (inactive)' : ''}</option>)}</select></label>
+            <label>Policy topic<AdminSelect label="Policy topic" disabled={!options.data} value={filters.topic} onChange={value => changeFilter('topic', value)}><option value="">All policy topics</option><option value="__unspecified">Unassigned / General feedback</option>{options.data?.topics.map(topic => <option key={topic.id} value={String(topic.id)}>{topic.name}{!topic.is_active ? ' (inactive)' : ''}</option>)}</AdminSelect></label>
           </FilterMenu>
           <FilterMenu label={filters.aspect || (filters.sentiment ? 'Aspect / sentiment' : 'Aspect')} active={Boolean(filters.aspect || filters.sentiment)}>
-            <label>Aspect category<select disabled={!options.data} value={filters.aspect} onChange={e => changeFilter('aspect', e.target.value)}><option value="">All aspects</option>{(options.data?.aspects ?? []).map(a => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select></label>
-            <label>Sentiment<select value={filters.sentiment} onChange={e => changeFilter('sentiment', e.target.value)}><option value="">All sentiments</option><option value="positive">Positive</option><option value="neutral">Neutral</option><option value="negative">Negative</option></select></label>
+            <label>Aspect category<AdminSelect label="Aspect category" disabled={!options.data} value={filters.aspect} onChange={value => changeFilter('aspect', value)}><option value="">All aspects</option>{(options.data?.aspects ?? []).map(a => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</AdminSelect></label>
+            <label>Sentiment<AdminSelect label="Sentiment" value={filters.sentiment} onChange={value => changeFilter('sentiment', value)}><option value="">All sentiments</option><option value="positive">Positive</option><option value="neutral">Neutral</option><option value="negative">Negative</option></AdminSelect></label>
           </FilterMenu>
           <FilterMenu label={filters.from || filters.to ? 'Date: Filtered' : 'Date range'} active={Boolean(filters.from || filters.to)}>
             <label>From<input type="date" value={filters.from} onChange={e => changeFilter('from', e.target.value)} /></label>
             <label>To<input type="date" value={filters.to} onChange={e => changeFilter('to', e.target.value)} /></label>
           </FilterMenu>
         </div>
-        {(status || Object.values(filters).some(Boolean)) && <div className="fq-filter-summary"><span>Filters applied · {list.loading ? 'Loading…' : list.error || invalidDates ? 'Unavailable' : `${total.toLocaleString()} matching records`}</span><button className="fq-reset" type="button" onClick={resetFilters}>Reset filters</button></div>}
+        {(status || Object.values(filters).some(Boolean)) && <div className="fq-filter-summary"><span>Filters applied · {list.loading ? <InlineSkeleton message="Loading feedback count…" width={100}/> : list.error || invalidDates ? 'Unavailable' : `${total.toLocaleString()} matching records`}</span><button className="fq-reset" type="button" onClick={resetFilters}>Reset filters</button></div>}
         {invalidDates && <p className="ar-error" role="alert">The start date must be on or before the end date.</p>}
       </section>
       {options.error && <p className="ar-error" role="alert">Unable to load filter options: {options.error} <button className="ar-button" onClick={reload}>Retry</button></p>}
       {actionError && <p className="ar-error" role="alert">{actionError}</p>}
       {message && <p className="fq-message" role="status">{message}</p>}
       <div className="fq-grid">
-        <section className="ar-panel fq-list" aria-labelledby="fq-list-heading">
-          <div className="fq-panel-heading"><h2 id="fq-list-heading">All feedback</h2><span className="fq-count">{list.loading ? 'Loading…' : list.error || invalidDates ? 'Unavailable' : `${total.toLocaleString()} records`}</span></div>
-          <div className="fq-table-wrap">
+        <section className="ar-panel fq-list" aria-labelledby="fq-list-heading" style={{ '--fq-list-height': `${listHeight}px` } as CSSProperties}>
+          <div className="fq-panel-heading"><h2 id="fq-list-heading">All feedback</h2><span className="fq-count">{list.loading ? <InlineSkeleton message="Loading feedback count…" width={100}/> : list.error || invalidDates ? 'Unavailable' : `${total.toLocaleString()} records`}</span></div>
+          <div className="fq-table-wrap" ref={tableViewport} aria-busy={list.loading} tabIndex={0} role="region" aria-label="Feedback records, scroll to view more">
+            {list.loading && <LoadingStatus message="Loading feedback…"/>}
             <table className="fq-table">
               <thead><tr><th scope="col">Reference</th><th scope="col">Policy Topic</th><th scope="col">Review Status</th><th scope="col">Processing</th></tr></thead>
-              <tbody>{visible.map(record => <tr key={record.submission_id} className={record.submission_id === selected?.submission_id ? 'fq-selected' : ''} onClick={() => { setSelectedId(record.submission_id); setMessage(''); setActionError('') }}>
-                <td><button className="fq-record-link" aria-pressed={record.submission_id === selected?.submission_id} onClick={() => { setSelectedId(record.submission_id); setMessage(''); setActionError('') }}>{record.reference_code}</button>{record.edited_at && <small className="fq-muted fq-edited-label">Edited</small>}</td>
-                <td title={record.topic}>{topicLabel(record.topic)}</td><td><ReviewBadge status={record.moderation_status}/></td><td><strong className={`fq-processing-${record.analysis_status}`}>{processingLabel(record)}</strong></td>
+              <tbody>{list.loading ? <SkeletonRows rows={PAGE_SIZE}/> : visible.map(record => <tr key={record.submission_id} className={record.submission_id === selected?.submission_id ? 'fq-selected' : ''} onClick={() => { setSelectedId(record.submission_id); setMessage(''); setActionError('') }}>
+                <td><button className="fq-record-link" title={record.reference_code} aria-pressed={record.submission_id === selected?.submission_id} onClick={() => { setSelectedId(record.submission_id); setMessage(''); setActionError('') }}>{record.reference_code}</button>{record.edited_at && <small className="fq-muted fq-edited-label">Edited</small>}</td>
+                <td title={record.topic || topicLabel(record.topic)}><span className="fq-topic-preview">{topicLabel(record.topic)}</span></td><td><ReviewBadge status={record.moderation_status}/></td><td><strong className={`fq-processing-${record.analysis_status}`}>{processingLabel(record)}</strong></td>
               </tr>)}</tbody>
             </table>
-            {list.loading ? <p className="ar-empty" role="status">Loading feedback…</p> : list.error ? <div className="ar-error" role="alert">{list.error} <button className="ar-button" onClick={reload}>Retry</button></div> : invalidDates ? <p className="ar-empty">Choose a valid date range.</p> : !visible.length && <p className="ar-empty">No feedback matches the selected filters.</p>}
+            {list.loading ? null : list.error ? <div className="ar-error" role="alert">{list.error} <button className="ar-button" onClick={reload}>Retry</button></div> : invalidDates ? <p className="ar-empty">Choose a valid date range.</p> : !visible.length && <p className="ar-empty">No feedback matches the selected filters.</p>}
           </div>
-          <div className="fq-pagination"><span>{list.data ? `Showing ${visible.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0}–${visible.length ? (currentPage - 1) * PAGE_SIZE + visible.length : 0} of ${total.toLocaleString()}` : list.loading ? 'Loading records…' : 'Records unavailable'}</span><nav aria-label="Feedback pages"><button disabled={!list.data || currentPage <= 1} onClick={() => setPage(currentPage - 1)} aria-label="Previous page">‹</button>{Array.from({ length: Math.min(5, pageCount) }, (_, i) => Math.max(1, Math.min(currentPage - 2, pageCount - 4)) + i).map(n => <button key={n} disabled={!list.data} aria-current={n === currentPage ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>)}<button disabled={!list.data || currentPage >= pageCount} onClick={() => setPage(currentPage + 1)} aria-label="Next page">›</button></nav></div>
+          <div className="fq-pagination"><span>{list.data ? `Showing ${visible.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0}–${visible.length ? (currentPage - 1) * PAGE_SIZE + visible.length : 0} of ${total.toLocaleString()}` : list.loading ? <InlineSkeleton message="Loading pagination…" width={125}/> : 'Records unavailable'}</span><nav aria-label="Feedback pages"><button disabled={!list.data || currentPage <= 1} onClick={() => setPage(currentPage - 1)} aria-label="Previous page">‹</button>{Array.from({ length: Math.min(5, pageCount) }, (_, i) => Math.max(1, Math.min(currentPage - 2, pageCount - 4)) + i).map(n => <button key={n} disabled={!list.data} aria-current={n === currentPage ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>)}<button disabled={!list.data || currentPage >= pageCount} onClick={() => setPage(currentPage + 1)} aria-label="Next page">›</button></nav></div>
         </section>
-        {detail.data ? <FeedbackDetails key={`${detail.data.submission_id}:${refresh}`} record={detail.data} topics={options.data?.topics ?? []} canWrite={canWrite} busy={busy} onModerate={next => moderate(detail.data!, next)} onPolicyUpdate={(policy, topic) => updatePolicy(detail.data!, policy, topic)} /> : <section className="ar-panel fq-details"><h2>Feedback details</h2>{detail.error ? <div className="ar-error" role="alert">{detail.error} <button className="ar-button" onClick={reload}>Retry</button></div> : <p className="ar-empty" role="status">{list.loading || detail.loading ? 'Loading feedback details…' : 'No record to display. Try changing your filters.'}</p>}</section>}
+        <div className="fq-detail-slot" ref={detailSlot}>
+        {detail.data ? <FeedbackDetails key={`${detail.data.submission_id}:${refresh}`} record={detail.data} topics={options.data?.topics ?? []} canWrite={canWrite} busy={busy} onModerate={next => moderate(detail.data!, next)} onPolicyUpdate={(policy, topic) => updatePolicy(detail.data!, policy, topic)} /> : list.loading || detail.loading ? <FeedbackDetailSkeleton/> : <section className="ar-panel fq-details"><h2>Feedback details</h2>{detail.error ? <div className="ar-error" role="alert">{detail.error} <button className="ar-button" onClick={reload}>Retry</button></div> : <p className="ar-empty" role="status">No record to display. Try changing your filters.</p>}</section>}
+        </div>
       </div>
-      <p className="fq-muted fq-disclaimer"><button className="fq-reset" type="button" disabled={busy} onClick={reload}>Refresh records</button> · Live database records. NLP predictions are automated and may contain errors. Unfinished analyses have no current predictions. Individual feedback is restricted to authorized administrators.</p>
     </div>
   )
 }

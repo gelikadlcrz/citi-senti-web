@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link, useNavigate } from "react-router";
+import { LoginSkeleton, ActionLoading } from "../components/AdminSkeleton";
 import { IconifyIcon } from "../components/IconifyIcon";
 import { PineLandscape } from "../components/PineLandscape";
 import { getSession, signInAdmin } from "../services/adminAuth";
@@ -49,7 +50,7 @@ export function AdminLoginPage() {
   const onSubmit = async (values: LoginValues) => {
     setFormError(null);
     const result = await signInAdmin(values);
-    if (result.ok) {
+    if (result.ok === true) {
       navigate(ADMIN_HOME, { replace: true });
       return;
     }
@@ -103,12 +104,11 @@ export function AdminLoginPage() {
           >
             <h2 id="admin-login-title">Administrator Login</h2>
 
-            <form
+            {checking ? <LoginSkeleton/> : <form
               className="admin-login-form"
               onSubmit={handleSubmit(onSubmit)}
               noValidate
             >
-              {checking && <p className="admin-login-session" role="status">Checking administrator session…</p>}
               {formError && (
                 <div className="admin-login-alert" role="alert">
                   <IconifyIcon icon="lucide:badge-alert" size={18} />
@@ -182,9 +182,9 @@ export function AdminLoginPage() {
                 disabled={checking || isSubmitting}
               >
                 <IconifyIcon icon="lucide:arrow-right" size={18} />
-                {isSubmitting ? "Logging in…" : "Log in"}
+                {isSubmitting ? <ActionLoading message="Logging in…"/> : "Log in"}
               </button>
-            </form>
+            </form>}
 
             <p className="admin-login-note">
               <IconifyIcon icon="lucide:info" size={20} />

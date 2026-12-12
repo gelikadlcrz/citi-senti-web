@@ -1,7 +1,9 @@
+import { AdminSelect } from '../components/AdminSelect'
 import { CompareTrends } from '../components/CompareTrendsPreview'
 import { useEffect, useState } from 'react'
 import { AspectSentiments, Frequency, Stats } from '../components/AdminReportWidgets'
-import { AdminLoading, AdminReportDialog } from '../components/AdminReportDialog'
+import { AdminReportDialog } from '../components/AdminReportDialog'
+import { ReportSkeleton } from '../components/AdminSkeleton'
 import { PolicyExportDialog } from '../components/PolicyExportDialog'
 import { getOptions, getReport, initialFilters, ranges } from '../services/adminReporting'
 import type { Filters, Options, Range, Report } from '../services/adminReporting'
@@ -19,7 +21,6 @@ function PolicyAnalysis({ onCompare }: { onCompare: () => void }) {
   const [optionsError, setOptionsError] = useState('')
   const [retry, setRetry] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [hasLoaded, setHasLoaded] = useState(false)
   const [dialog, setDialog] = useState<'frequency' | 'sentiments' | 'export' | null>(null)
   useEffect(() => {
     const c = new AbortController()
@@ -28,7 +29,7 @@ function PolicyAnalysis({ onCompare }: { onCompare: () => void }) {
   }, [retry])
   useEffect(() => {
     const c = new AbortController()
-    getReport(filters, c.signal).then(r => { if (!c.signal.aborted) { setResult(r); setLoading(false); setHasLoaded(true) } }).catch(e => { if (!c.signal.aborted) { setError(e.message); setLoading(false) } })
+    getReport(filters, c.signal).then(r => { if (!c.signal.aborted) { setResult(r); setLoading(false) } }).catch(e => { if (!c.signal.aborted) { setError(e.message); setLoading(false) } })
     return () => c.abort()
   }, [filters, retry])
   function change<K extends keyof Filters>(key: K, value: Filters[K]) {
@@ -40,18 +41,17 @@ function PolicyAnalysis({ onCompare }: { onCompare: () => void }) {
   const selectedTopic = options?.topics.find(t => String(t.id) === filters.topic)?.name || 'all policy topics'
   const initiatives = [...new Set((options?.initiatives || []).filter(i => !filters.topic || String(i.topic_id) === filters.topic).map(i => i.name))]
   const close = () => setDialog(null)
-  if ((!options || !hasLoaded) && !optionsError && !error) return <AdminLoading message="Loading policy analysis…"/>
   return <section className="ar-report-page ar-policy-page">
     <div className="ar-heading"><div><h1>Policy analysis</h1><p>Select a policy topic or reliably associated initiative to explore available submissions.</p></div><div className="ar-heading-actions"><button className="ar-button ar-header-action" disabled={!result || loading || !options} onClick={() => setDialog('export')}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Export CSV</button></div></div>
     <div className="ar-tabs" role="group" aria-label="Report view"><button aria-pressed={true}>Policy Analysis</button><button aria-pressed={false} onClick={onCompare}>Compare &amp; Trends</button></div>
     <div className="ar-filters">
-      <label><span>Policy Topic</span><select value={filters.topic} disabled={!options} onChange={e => change('topic', e.target.value)}><option value="">All policy topics</option>{options?.topics.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-      <label><span>Initiative</span><select value={filters.initiative} disabled={!options} onChange={e => change('initiative', e.target.value)}><option value="">All Initiatives</option>{initiatives.map(i => <option key={i}>{i}</option>)}</select></label>
-      <label><span>Language</span><select value={filters.language} onChange={e => change('language', e.target.value)}><option value="">All languages</option>{options?.languages.map(l => <option key={l}>{l}</option>)}</select></label>
-      <label><span>Date Range</span><select value={filters.range} onChange={e => change('range', e.target.value as Range)}>{Object.entries(ranges).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+      <label><span>Policy Topic</span><AdminSelect label="Policy Topic" value={filters.topic} disabled={!options} onChange={value => change('topic', value)}><option value="">All policy topics</option>{options?.topics.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</AdminSelect></label>
+      <label><span>Initiative</span><AdminSelect label="Initiative" value={filters.initiative} disabled={!options} onChange={value => change('initiative', value)}><option value="">All Initiatives</option>{initiatives.map(i => <option key={i}>{i}</option>)}</AdminSelect></label>
+      <label><span>Language</span><AdminSelect label="Language" value={filters.language} disabled={!options} onChange={value => change('language', value)}><option value="">All languages</option>{options?.languages.map(l => <option key={l}>{l}</option>)}</AdminSelect></label>
+      <label><span>Date Range</span><AdminSelect label="Date Range" value={filters.range} onChange={value => change('range', value as Range)}>{Object.entries(ranges).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</AdminSelect></label>
     </div>
     {optionsError && <p className="ar-error" role="alert">{optionsError} <button onClick={retryAll}>Retry</button></p>}
-    {error ? <p className="ar-error" role="alert">{error} <button onClick={retryAll}>Retry</button></p> : loading || !result ? <AdminLoading message="Loading policy analysis…"/> : <>
+    {error ? <p className="ar-error" role="alert">{error} <button onClick={retryAll}>Retry</button></p> : loading || !result ? <ReportSkeleton message="Loading policy analysis…"/> : <>
       <Stats items={[{value:result.summary.eligible_submissions,label:'Eligible submissions'},{value:result.summary.aspect_assignments,label:'Aspect assignments'},{value:result.summary.multi_aspect_submissions,label:'Multi-aspect submissions'},{value:result.summary.analyzed_submissions,label:'Analyzed submissions'}]}/>
       <div className="ar-grid ar-report-charts">
         <section className="ar-panel">

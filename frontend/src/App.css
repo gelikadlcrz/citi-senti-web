@@ -2269,3 +2269,205 @@
   .ct-export-choices,.ct-export-includes { grid-template-columns: 1fr; gap: 8px; }
   .ct-export h2,.ar-shell .ct-export h2 { font-size: 24px; }
 }
+/* ============================================================
+   ADMIN — custom dropdowns and feedback detail refinements
+   Append after the policy picker / skeleton loading section.
+   ============================================================ */
+.ad-select-trigger {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; width: 100%; min-width: 0; min-height: 40px;
+  padding: 9px 12px; border: 1px solid #d0d9d1; border-radius: 12px;
+  background: #fff; color: #103b28; text-align: left; font: inherit;
+  font-size: 13px; font-weight: 600; cursor: pointer; box-sizing: border-box;
+}
+.ad-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.ad-select-trigger svg { flex: none; color: #78857b; transition: transform .15s ease; }
+.ad-select-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ad-select-trigger:hover:not(:disabled), .ad-select-trigger[aria-expanded="true"] { background: #f4f7f4; border-color: #91b09c; }
+.ad-select-trigger:focus-visible { outline: 2px solid #155332; outline-offset: 2px; }
+.ad-select-trigger:disabled { opacity: .5; cursor: not-allowed; }
+.ad-select-popup {
+  position: fixed; z-index: 1000; box-sizing: border-box; overflow: auto;
+  overscroll-behavior: contain; padding: 5px; background: #fff;
+  border: 1px solid #cdd9d0; border-radius: 15px;
+  box-shadow: 0 8px 28px #103b2826; color: #103b28;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 13px;
+  scrollbar-width: thin; scrollbar-color: #b8cbbd transparent;
+}
+.ad-select-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; padding: 9px 11px; border-radius: 9px; line-height: 1.4; cursor: pointer; }
+.ad-select-option span { min-width: 0; overflow-wrap: anywhere; }
+.ad-select-option svg { flex: none; color: #155332; }
+.ad-select-option.is-active { background: #f1f5f1; }
+.ad-select-option.is-selected { color: #155332; background: #e1ece4; font-weight: 700; }
+.ad-select-option.is-selected.is-active { background: #d1e2d6; }
+.ad-select-option[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+/* Keep the original report filter bar proportions and typography. */
+.ct-page .ct-filters .ad-select-trigger,
+.ar-shell .ar-filters .ad-select-trigger {
+  min-height: 30px; padding: 3px 4px 3px 0; border: 1px solid transparent;
+  border-radius: 7px; background: transparent; font-size: clamp(13px, 1.2vw, 19px); font-weight: 700;
+}
+.ct-page .ct-filters .ad-select-trigger:hover:not(:disabled),
+.ar-shell .ar-filters .ad-select-trigger:hover:not(:disabled),
+.ct-page .ct-filters .ad-select-trigger[aria-expanded="true"],
+.ar-shell .ar-filters .ad-select-trigger[aria-expanded="true"] { background: #f3f6f3; }
+.fq-page .fq-filter-popover .ad-select-trigger,
+.fq-page .fq-policy .ad-select-trigger { font-size: 13px; font-weight: 600; }
+.fq-page .fq-filter-popover label { min-width: 0; }
+.ct-supporting-topic { display: grid; gap: 7px; margin-top: 15px; width: min(100%, 360px); font-size: 12px; font-weight: 600; }
+/* Full comment is displayed outside the scrollable table, not clipped by it. */
+.ct-comment-cell { width: 32%; min-width: 145px; }
+.ct-table-wrap td:first-child { overflow-wrap: anywhere; }
+.ct-page .ct-comment-preview {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; max-width: 100%; width: 100%; text-align: left; padding: 0;
+  border: 0; background: transparent; color: #536159; font-size: 12px;
+  line-height: 1.55; white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+}
+.ct-page .ct-comment-preview:hover, .ct-page .ct-comment-preview:focus-visible { color: #155332; text-decoration: underline; }
+.ct-comment-tooltip {
+  position: fixed; z-index: 1001; box-sizing: border-box; overflow: auto;
+  overscroll-behavior: contain; padding: 16px 18px; border: 1px solid #cdd9d0;
+  border-radius: 15px; background: #fff; box-shadow: 0 9px 28px #103b2826;
+  color: #26382f; font: 13px/1.6 Inter, ui-sans-serif, system-ui, sans-serif;
+}
+.ct-comment-tooltip p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ct-comment-tooltip strong { display: block; color: #155332; font-size: 12px; margin-bottom: 5px; }
+.ct-comment-tooltip p + strong { margin-top: 12px; border-top: 1px solid #e1e8e3; padding-top: 10px; }
+/* Keep long CITI reference codes and sentiment/status pills inside the card. */
+.fq-page .fq-details .fq-panel-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.fq-page .fq-details .fq-panel-heading h2 { min-width: 0; overflow-wrap: anywhere; font-size: clamp(19px, 1.65vw, 27px); line-height: 1.25; }
+.fq-details .fq-panel-heading > .fq-badge { justify-self: end; white-space: nowrap; flex: none; }
+.fq-page .fq-record-link { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.fq-table td:first-child { max-width: 195px; overflow-wrap: anywhere; }
+.fq-detail-body, .fq-meta > div > :last-child { min-width: 0; }
+.fq-predictions > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.fq-predictions .fq-aspect { min-width: 0; justify-self: start; overflow-wrap: anywhere; }
+.fq-predictions .fq-badge { justify-self: end; white-space: nowrap; }
+.fq-policy-open { border: 1px solid #e1e8e3; border-radius: 13px; padding: 13px; margin-top: 6px; min-width: 0; }
+.fq-policy-open h3 { color: #103b28; font-weight: 700; }
+.fq-policy-open .fq-policy-info { margin-top: 8px; }
+.fq-policy-open form > label { font-weight: 600; }
+@media (max-width: 700px) {
+  .ct-page .ct-filters .ad-select-trigger, .ar-shell .ar-filters .ad-select-trigger { font-size: 13px; gap: 5px; }
+  .ct-page .ct-filters .ad-select-trigger svg, .ar-shell .ar-filters .ad-select-trigger svg { width: 15px; height: 15px; }
+  .fq-page .fq-details .fq-panel-heading { gap: 8px; }
+  .fq-page .fq-details .fq-panel-heading h2 { font-size: 20px; }
+  .fq-table td:first-child { max-width: 155px; }
+}
+@media (prefers-reduced-motion: reduce) { .ad-select-trigger svg { transition: none; } }
+/* ============================================================
+   ADMIN — direct comparison cards and Accounts-style skeletons
+   Append once at the bottom of App.css.
+   ============================================================ */
+/* Shared skeleton system: no fabricated chart values or text. */
+.as-skeleton { display:block; flex-shrink:0; max-width:100%; background:#e5ebe6; background-image:linear-gradient(100deg,transparent 20%,#f3f6f3 50%,transparent 80%); background-size:220% 100%; animation:as-shimmer 1.6s ease-in-out infinite; }
+@keyframes as-shimmer { from {background-position:200% 0} to {background-position:-20% 0} }
+.as-sr-only { position:absolute!important; width:1px!important; height:1px!important; padding:0!important; margin:-1px!important; overflow:hidden!important; clip-path:inset(50%); white-space:nowrap!important; border:0!important; }
+.as-inline { display:inline-flex; align-items:center; max-width:100%; vertical-align:middle; }
+.as-stack,.as-detail,.as-chart-panel,.as-recent { display:grid; gap:12px; align-content:start; min-width:0; }
+.as-report { display:grid; gap:var(--ar-report-gap,19px); min-width:0; }
+.as-between { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.as-two,.as-three { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.as-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.as-rule { height:1px; background:#e1e8e3; margin:4px 0; }
+.as-comment { display:grid; gap:13px; border-radius:16px; padding:22px; background:#f0f3f0; }
+.as-detail { min-height:580px; }
+.as-table-row { cursor:default!important; }
+.as-table-row:hover { background:transparent!important; }
+.as-table-row td { min-width:70px; }
+.as-table-row .as-skeleton { margin-inline:0; }
+.fq-table .as-table-row td:nth-child(3) .as-skeleton { margin-inline:auto; }
+.as-second-line { display:block; margin-top:7px; }
+.ct-table-wrap .as-table-row td { height:58px; }
+.as-stat { display:grid!important; grid-template-columns:32px minmax(0,1fr); align-items:center; gap:14px; }
+.as-notice { display:grid; grid-template-columns:36px minmax(0,1fr) auto; align-items:center; gap:16px; }
+.as-chart-panel { min-height:250px; }
+.ct-main-panel.as-chart-panel { min-height:302px; display:grid; align-content:start; }
+.ct-bottom-grid .as-chart-panel { min-height:170px; }
+.as-chart-body { display:grid; align-content:center; min-height:180px; padding:9px 0; }
+.as-bars { gap:18px; }
+.as-bar-row { display:grid; grid-template-columns:40px minmax(0,1.1fr) minmax(0,1fr); gap:12px; align-items:center; }
+.as-donut-row { display:flex; align-items:center; gap:22px; }
+.as-donut-row > .as-stack { flex:1; }
+.as-donut { width:min(42%,155px); aspect-ratio:1; border-radius:50%; border:24px solid #e1e8e3; flex:none; animation:as-pulse 1.6s ease-in-out infinite; }
+@keyframes as-pulse { 50% {opacity:.55} }
+.as-session { min-height:100dvh; display:grid; grid-template-columns:clamp(192px,18.5vw,266px) minmax(0,1fr); background:#f7f6f2; }
+.as-session-side { display:grid; align-content:start; gap:18px; background:#103b28; padding:25px 17px; }
+.as-session-side .as-skeleton { background:#27543e; background-image:linear-gradient(100deg,#27543e 20%,#3b674f 45%,#27543e 70%); background-size:220% 100%; }
+.as-session-header { display:grid; gap:8px; background:#fff; border-bottom:1px solid #d0d9d1; padding:20px 32px; }
+.as-session-content { padding:28px clamp(16px,4vw,64px); display:grid; gap:17px; }
+.as-session-content .ar-stat,.as-session-content .ar-panel { background:#fff; border:1px solid #d0d9d1; border-radius:22px; padding:20px; }
+.as-session-content .ar-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+.as-session-content .ar-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.as-login { padding:20px 0; gap:22px; }
+.as-action { display:inline-flex; align-items:center; gap:7px; }
+.as-action-spinner { display:inline-block!important; flex:none; width:15px; height:15px; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; animation:as-spin .8s linear infinite; }
+@keyframes as-spin { to { transform:rotate(360deg); } }
+@media(max-width:1000px) { .as-session-content .ar-stats {grid-template-columns:repeat(2,minmax(0,1fr));} .as-session-content .ar-grid {grid-template-columns:1fr;} }
+@media(max-width:700px) { .ct-selection { padding:14px; border-radius:18px; } .ct-picker {padding:17px;} .ct-picker-footer > div {width:100%; justify-content:flex-end;} .ct-picker-footer .ct-button {padding:8px 12px;} .as-session {grid-template-columns:62px minmax(0,1fr);} .as-session-side {padding:20px 10px;} .as-session-header {padding:16px;} .as-notice {grid-template-columns:32px minmax(0,1fr);} .as-notice > .as-skeleton:last-child {display:none;} .as-three {grid-template-columns:1fr;} .as-stat {grid-template-columns:minmax(0,1fr);} .as-stat > .as-skeleton {display:none;} }
+@media(prefers-reduced-motion:reduce) { .as-skeleton,.as-donut,.as-action-spinner {animation:none!important;} }
+
+/* Keep the reset action inside the existing four-column filter panel. */
+.ct-page .ct-filters .ct-filter-actions {
+  grid-column:1 / -1; display:flex; justify-content:flex-end; align-items:center;
+  border-top:1px solid #e2e8e4; margin:6px 18px 0; padding:9px 4px 0;
+}
+.ct-page .ct-filters label:nth-child(4) { border-right:0; }
+.ct-page .ct-reset-filters { display:inline-flex; align-items:center; gap:6px; }
+/* The policy cards themselves are accessible custom combobox triggers. */
+.ct-page .ct-policy-select, .ct-page .ct-policy-placeholder {
+  display:grid; grid-template-columns:8px minmax(0,1fr) auto 18px;
+  align-items:center; gap:12px; min-width:0; width:100%; min-height:112px;
+  padding:20px clamp(14px,1.65vw,28px); border:1px solid var(--ct-border);
+  border-radius:25px; background:white; text-align:left; color:var(--ct-text);
+}
+.ct-page .ct-policy-select { cursor:pointer; transition:background .15s,border-color .15s; }
+.ct-page .ct-policy-select:hover:not(:disabled), .ct-page .ct-policy-select[aria-expanded="true"] {
+  background:#f5f8f5; border-color:#91b09c;
+}
+.ct-page .ct-policy-select:focus-visible { outline:2px solid #155332; outline-offset:2px; }
+.ct-policy-select .ct-policy-card-text { display:grid; min-width:0; gap:5px; }
+.ct-policy-select .ct-policy-name {
+  font:700 clamp(19px,1.65vw,23px)/1.15 var(--ct-serif);
+  color:var(--ct-green); letter-spacing:-.015em; overflow-wrap:anywhere;
+}
+.ct-policy-select .ct-policy-subtitle { display:flex; flex-wrap:wrap; align-items:center; gap:4px; font-size:13px; font-weight:400; }
+.ct-policy-select .ct-policy-count { justify-items:end; font-weight:400; }
+.ct-policy-placeholder .ct-policy-count { justify-items:end; }
+.ct-policy-select > svg { color:#78857b; justify-self:end; }
+/* Equal-width policy columns and identical bar/sample-size rows for every aspect. */
+.ct-page .ct-sentiment-scroll { min-width:0; overflow-x:auto; display:block; flex:1; }
+.ct-page .ct-sentiment-grid {
+  grid-template-columns:minmax(34px,48px) repeat(2,minmax(96px,1fr));
+  grid-auto-rows:auto; align-content:start; align-items:start;
+  column-gap:clamp(8px,1vw,15px); row-gap:14px; width:100%; min-width:246px;
+  margin:18px 0 12px;
+}
+.ct-page .ct-sentiment-grid > .ct-policy-label { align-self:end; min-width:0; text-align:center; overflow-wrap:anywhere; }
+.ct-page .ct-sentiment-row { display:contents; }
+.ct-page .ct-sentiment-row > .ct-code { align-self:start; min-height:20px; line-height:14px; margin:0; }
+.ct-sentiment-cell { display:grid; grid-template-rows:20px 14px; gap:4px; min-width:0; align-items:center; }
+.ct-page .ct-sentiment-cell .ct-stack { height:20px; width:100%; border-radius:3px; }
+.ct-page .ct-sentiment-cell .ct-stack-empty { display:flex; align-items:center; justify-content:center; padding:0 3px; white-space:nowrap; font-size:10px; line-height:1; }
+.ct-sentiment-n { display:block; font-size:11px; line-height:14px; text-align:center; color:#647168; }
+.ct-page .ct-sentiment-cell .as-skeleton { justify-self:center; }
+.ct-page .ct-main-panel .ct-legend { gap:10px 16px; padding-top:14px; }
+.as-legend { display:flex; justify-content:center; align-items:center; gap:12px; margin-top:auto; padding-top:14px; }
+/* Match the Accounts table's subdued shimmer, including reduced-motion preferences. */
+@media(max-width:700px) {
+  .ct-page .ct-policy-select,.ct-page .ct-policy-placeholder { border-radius:18px; padding:14px; min-height:91px; gap:9px; grid-template-columns:7px minmax(0,1fr) auto 16px; }
+  .ct-policy-select .ct-policy-name { font-size:20px; }
+  .ct-policy-select .ct-policy-subtitle,.ct-policy-select .ct-policy-count span { font-size:11px; }
+  .ct-page .ct-filters .ct-filter-actions { margin-inline:10px; }
+  .ct-page .ct-sentiment-grid { row-gap:11px; margin-top:14px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .as-skeleton,.as-donut { animation:none!important; background-image:none!important; }
+  .ct-page .ct-policy-select { transition:none; }
+}
+
+/* Report skeletons retain their real card labels. */
+.as-stat.as-stat-no-icon { grid-template-columns:minmax(0,1fr); }
+.as-stat-copy { gap:7px; }
+.as-stat .as-stat-label { font-size:12px; color:#536159; font-weight:500; }
