@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { IconifyIcon } from '../components/IconifyIcon'
 import {
@@ -18,7 +18,7 @@ const SENTIMENTS: { value: Sentiment; label: string; color: string }[] = [
   { value: 'negative', label: 'Negative', color: '#823E46' },
 ]
 
-const DEFAULT_RANGE: DateRange = '30d'
+const DEFAULT_RANGE: DateRange = 'all'
 const formatNumber = (value: number) => value.toLocaleString('en-US')
 
 /** Filters live in the URL (?topic=3&range=90d) so a filtered view can be shared or bookmarked. */
@@ -66,9 +66,9 @@ export function PublicInsightsPage() {
   const insights = useQuery({
     queryKey: ['insights', filters],
     queryFn: () => fetchInsights(filters),
-    placeholderData: keepPreviousData,
+    staleTime: 0,
   })
-  const data = insights.data
+  const data = insights.isError || insights.isFetching ? undefined : insights.data
   const isSuppressed = data?.suppressed === true
   const isEmpty = !isSuppressed && data?.summary.eligible_submissions === 0
 
@@ -97,13 +97,30 @@ export function PublicInsightsPage() {
         </FilterSelect>
       </section>
 
-      {insights.isError && !data ? (
+      {data?.data_scope === 'development_research_preview' && (
+        <aside className="insights-caution" role="note">
+          <IconifyIcon icon="lucide:flask-conical" size={26} />
+          <div><h2>Development research preview</h2><p>Includes analyzed research corpus records awaiting application moderation, alongside approved citizen submissions. For authorized local demonstration only; not official public statistics.</p></div>
+        </aside>
+      )}
+      {options.isError && (
+        <section className="insights-message panel" role="alert">
+          <h2>Filter options couldn’t load</h2>
+          <button type="button" className="external-button" onClick={() => options.refetch()}>Retry filters</button>
+        </section>
+      )}
+      {insights.isError ? (
         <section className="insights-message panel" role="alert">
           <span className="icon-frame"><IconifyIcon icon="lucide:badge-alert" size={26} /></span>
           <h2>Insights couldn’t load</h2>
           <p>The statistics service didn’t respond. Check that the backend is running, then try again.</p>
           <button type="button" className="external-button" onClick={() => insights.refetch()}>Try again</button>
         </section>
+      ) : !data ? (
+        <div className="insights-results" aria-busy="true" role="status">
+          <SummaryCards />
+          <section className="insights-message panel"><p>Loading feedback statistics…</p></section>
+        </div>
       ) : (
         <div className={`insights-results${insights.isFetching ? ' is-updating' : ''}`} aria-busy={insights.isFetching}>
           <SummaryCards data={isSuppressed ? undefined : data} />
@@ -112,7 +129,7 @@ export function PublicInsightsPage() {
               <span className="icon-frame"><IconifyIcon icon="lucide:shield-check" size={26} /></span>
               <h2>Too few submissions to show</h2>
               <p>
-                Fewer than {data?.min_group_size} approved submissions match these filters, so statistics are hidden
+                Fewer than {data?.min_group_size} eligible submissions match these filters, so statistics are hidden
                 to protect contributors’ privacy. Try a longer date range or a broader filter.
               </p>
             </section>
@@ -120,7 +137,7 @@ export function PublicInsightsPage() {
             <section className="insights-message panel">
               <span className="icon-frame"><IconifyIcon icon="lucide:info" size={26} /></span>
               <h2>No feedback matches these filters</h2>
-              <p>Try a longer date range, or set Policy Topic, Aspect, or Sentiment back to “All”.</p>
+              <p>No completed, eligible feedback matches this selection. Try a longer date range or clear the other filters.</p>
             </section>
           ) : (
             <div className="insights-charts">
@@ -135,7 +152,9 @@ export function PublicInsightsPage() {
         <IconifyIcon icon="lucide:info" size={26} />
         <div>
           <h2>Interpret with care</h2>
-          <p>These are voluntary-sample statistics, not a representative survey of Baguio City residents.</p>
+          <p>{data?.data_scope === 'development_research_preview' || data?.data_scope === 'approved_citizen_and_research'
+            ? 'These statistics may combine research corpus records and voluntary citizen submissions. They are not a representative survey of Baguio City residents.'
+            : 'These are voluntary-sample statistics, not a representative survey of Baguio City residents.'}</p>
         </div>
       </aside>
     </div>

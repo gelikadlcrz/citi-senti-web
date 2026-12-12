@@ -20,6 +20,7 @@ export type FilterOptions = {
 export type InsightsData = {
   /** True when fewer than `min_group_size` submissions match; counts are withheld for privacy. */
   suppressed: boolean;
+  data_scope: "approved_citizen" | "approved_citizen_and_research" | "development_research_preview";
   min_group_size: number;
   summary: {
     eligible_submissions: number;
@@ -33,16 +34,17 @@ export type InsightsData = {
 };
 
 export const DATE_RANGES: { value: DateRange; label: string }[] = [
+  { value: "all", label: "All time" },
   { value: "7d", label: "Last 7 days" },
   { value: "30d", label: "Last 30 days" },
   { value: "90d", label: "Last 90 days" },
   { value: "12m", label: "Last 12 months" },
-  { value: "all", label: "All time" },
 ];
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
+    cache: "no-store",
   });
   if (!response.ok)
     throw new Error(`Request failed with status ${response.status}`);
