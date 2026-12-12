@@ -68,7 +68,7 @@ This tree highlights the analysis feature and shared foundations, not every file
 | `/` | Entry point | Redirects to `/analyze-feedback` |
 | `/analyze-feedback` | Input and results | Live analysis workflow; results replace input without a route change |
 | `/contribute-feedback` | Consent-based contribution | Placeholder in the inspected route; draft handoff provided |
-| `/public-insights` | Aggregated statistics | Live API; completed, approved citizen feedback by default, with an explicitly configured development research preview |
+| `/public-insights` | Aggregated statistics | Live API; completed, administrator-approved citizen and authorized research feedback only |
 | `/explore` | Explore entry | Redirects to `/explore/aspects` |
 | `/explore/aspects` | Aspect reference | Implemented |
 | `/explore/how-it-works` | Workflow and limitations | Implemented |

@@ -116,35 +116,23 @@ SELECT
 
 The counts should remain unchanged, provided other processes are not writing concurrently. This does not prove that no infrastructure logs exist. Review the actual application and database audit/hosting configuration for production privacy.
 
-### Public Insights eligibility and local research preview
+### Public Insights eligibility and administrator approval
 
-The public endpoint defaults to **All time** and counts completed, approved
-citizen submissions. Aspect and sentiment statistics use non-null predictions
-for the current comment revision. The default minimum matching group is five
-submissions; empty and suppressed groups are distinct. Hidden, flagged and
-synthetic `ADMIN-QA-` records are excluded in every scope.
+The public endpoint defaults to **All time**. Only approved, completed citizen
+submissions and research corpus records contribute to public statistics. Research
+records must be authorized for public aggregate reporting before administrators
+approve them. Pending-review, flagged, hidden, unfinished, future-dated and
+synthetic `ADMIN-QA-` records are excluded. There is no development bypass or
+source configuration flag. Aspect and sentiment statistics use non-null
+predictions for the current comment revision. The default minimum matching group
+is five submissions; empty and suppressed groups are distinct.
 
-For an authorized, local research demonstration only, add this to the existing
-`backend/.env` and restart the backend:
-
-```dotenv
-PUBLIC_INSIGHTS_PREVIEW_RESEARCH=true
-```
-
-The preview requires `APP_ENV=development`, distinct `DEV_PROJECT_REF` and
-`PROD_PROJECT_REF`, and the SSL-enabled development Supabase Session pooler URL.
-It includes completed, approved citizen submissions and completed seeded
-`DEMO-` research records that are approved or pending review. The page identifies
-the mixed-source preview; it does not approve records or change the database.
-Use it only with research records authorized for aggregate reporting and on a
-local/non-public server. The public API has no authentication, so do not expose
-this preview on a shared or publicly accessible deployment.
-
-Disable the preview for normal deployments. If the research team has explicitly
-authorized publishing approved research aggregates, the separate existing
-`PUBLIC_INSIGHTS_INCLUDE_RESEARCH=true` setting includes only approved, completed
-research and citizen records. This does not bypass moderation. Leave both flags
-false for citizen-only reporting.
+Use the administrator Submission Review Queue to review and approve individual
+records; the existing moderation endpoint records the decision in
+`feedback_reviews`. Flagging or hiding a record removes its contribution from
+subsequent public API requests. Approval does not change the analysis status;
+only completed analysis is eligible. No individual comments are published.
+Research corpus records must not be represented as voluntary citizen submissions.
 
 Read-only local eligibility diagnosis (no comments or credentials printed):
 
