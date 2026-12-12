@@ -45,7 +45,7 @@ def database():
 
 def data_scope():
     """Return the configured reporting scope; refuse unsafe preview configuration."""
-    if os.getenv('PUBLIC_INSIGHTS_PREVIEW_RESEARCH', 'false').lower() == 'true':
+    if os.getenv('PUBLIC_INSIGHTS_PREVIEW_RESEARCH', 'true').lower() == 'true':
         dev = os.getenv('DEV_PROJECT_REF')
         prod = os.getenv('PROD_PROJECT_REF')
         url = os.getenv('DATABASE_URL')
