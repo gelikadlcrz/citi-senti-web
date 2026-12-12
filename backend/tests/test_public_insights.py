@@ -5,7 +5,7 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import patch
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.routers import insights as mod
@@ -45,12 +45,19 @@ class FixtureDatabase:
             (9, 'OTHER-9', 'research_corpus', 'pending_review', 'completed'),
             (10, 'DEMO-10', 'research_corpus', 'pending_review', 'completed'),
             (11, 'DEMO-11', 'research_corpus', 'pending_review', 'completed'),
+            (12, 'CIT-12', 'citizen_submission', 'approved', 'pending'),
+            (13, 'DEMO-13', 'research_corpus', 'approved', 'processing'),
+            (14, 'DEMO-14', 'research_corpus', 'approved', 'failed'),
+            (15, 'CIT-15', 'citizen_submission', 'hidden', 'completed'),
+            (16, 'CIT-16', 'citizen_submission', 'flagged', 'completed'),
+            (17, 'CIT-17', 'citizen_submission', 'approved', 'completed'),
         ]
         for n, ref, source, moderation, analysis in rows:
             self.conn.execute('INSERT INTO public.feedback_submissions VALUES (?,2,?,?,?,?,?,NULL,1,NULL)',
                               (n, ref, source, moderation, analysis, '2026-09-01'))
             self.conn.execute("INSERT INTO public.analysis_results VALUES (?,2,'A01','positive')", (n,))
         self.conn.execute("UPDATE public.feedback_submissions SET admin_topic_id=2 WHERE submission_id=3")
+        self.conn.execute("UPDATE public.feedback_submissions SET submitted_at='2027-01-01' WHERE submission_id=17")
         self.conn.execute("INSERT INTO public.analysis_results VALUES (3,2,'A02','negative'), (3,1,'A02','positive'), (4,2,'A02',NULL)")
 
     def execute(self, sql, params=()):
@@ -73,25 +80,39 @@ class PublicInsightsTests(unittest.TestCase):
         self.addCleanup(self.client.close)
         self.base = '/api/v1/insights'
 
-    def eligible(self, scope, *args):
-        cte, params = mod.build_cte(*args, scope=scope)
+    def eligible(self, *args):
+        cte, params = mod.build_cte(*args)
         return [r[0] for r in self.db.execute(cte + ' SELECT submission_id FROM eligible ORDER BY submission_id', params)]
 
-    def test_normal_public_scope_excludes_unapproved_and_research(self):
-        self.assertEqual(self.eligible('approved_citizen'), [1])
+    def approve(self, *ids):
+        self.db.conn.executemany("UPDATE public.feedback_submissions SET moderation_status='approved' WHERE submission_id=?", [(n,) for n in ids])
 
-    def test_approved_research_scope_excludes_pending_and_qa(self):
-        self.assertEqual(self.eligible('approved_citizen_and_research'), [1, 4])
+    def test_only_approved_completed_records_from_both_sources(self):
+        self.assertEqual(self.eligible(), [1, 4])
 
-    def test_development_preview_only_eligible_seeded_corpus(self):
-        self.assertEqual(self.eligible('development_research_preview'), [1, 3, 4, 10, 11])
+    def test_legacy_environment_flags_cannot_bypass_approval(self):
+        with patch.dict(os.environ, {'PUBLIC_INSIGHTS_PREVIEW_RESEARCH': 'true',
+                                     'PUBLIC_INSIGHTS_INCLUDE_RESEARCH': 'true', 'APP_ENV': 'development'}):
+            self.assertEqual(self.eligible(), [1, 4])
+            with patch.object(mod, 'MIN_GROUP_SIZE', 1):
+                self.assertEqual(self.client.get(self.base).json()['summary']['eligible_submissions'], 2)
+
+    def test_approval_and_revocation_update_public_statistics(self):
+        with patch.object(mod, 'MIN_GROUP_SIZE', 1):
+            self.assertEqual(self.client.get(self.base).json()['summary']['eligible_submissions'], 2)
+            self.approve(2, 3)
+            self.assertEqual(self.client.get(self.base).json()['summary']['eligible_submissions'], 4)
+            self.db.conn.execute("UPDATE public.feedback_submissions SET moderation_status='hidden' WHERE submission_id=3")
+            self.db.conn.execute("UPDATE public.feedback_submissions SET moderation_status='flagged' WHERE submission_id=2")
+            self.assertEqual(self.client.get(self.base).json()['summary']['eligible_submissions'], 2)
 
     def test_api_returns_real_counts_and_scope_by_default_all_time(self):
-        with patch.object(mod, 'data_scope', return_value='development_research_preview'), patch.object(mod, 'MIN_GROUP_SIZE', 5):
+        self.approve(3, 10, 11)
+        with patch.object(mod, 'MIN_GROUP_SIZE', 5):
             response = self.client.get(self.base)
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data['data_scope'], 'development_research_preview')
+        self.assertEqual(data['data_scope'], 'approved_citizen_and_research')
         self.assertFalse(data['suppressed'])
         self.assertEqual(data['summary']['eligible_submissions'], 5)
         self.assertEqual(data['summary']['aspect_assignments'], 6)
@@ -101,13 +122,14 @@ class PublicInsightsTests(unittest.TestCase):
         self.assertEqual(response.headers['cache-control'], 'no-store')
 
     def test_filter_matches_same_prediction_and_effective_topic(self):
-        scope = 'development_research_preview'
-        self.assertEqual(self.eligible(scope, 2, 'A02', 'negative', 'all'), [3])
-        self.assertEqual(self.eligible(scope, 2, 'A02', 'positive', 'all'), [])
-        self.assertEqual(self.eligible(scope, 1, 'A02', 'negative', 'all'), [])
+        self.assertEqual(self.eligible(2, 'A02', 'negative', 'all'), [])
+        self.approve(3)
+        self.assertEqual(self.eligible(2, 'A02', 'negative', 'all'), [3])
+        self.assertEqual(self.eligible(2, 'A02', 'positive', 'all'), [])
+        self.assertEqual(self.eligible(1, 'A02', 'negative', 'all'), [])
 
     def test_small_group_is_suppressed_and_zero_is_not(self):
-        with patch.object(mod, 'data_scope', return_value='approved_citizen'), patch.object(mod, 'MIN_GROUP_SIZE', 5):
+        with patch.object(mod, 'MIN_GROUP_SIZE', 5):
             small = self.client.get(self.base).json()
             empty = self.client.get(self.base, params={'aspect': 'A11'}).json()
         self.assertTrue(small['suppressed'])
@@ -118,30 +140,16 @@ class PublicInsightsTests(unittest.TestCase):
         self.assertEqual(empty['summary'], mod.empty_summary())
 
     def test_date_range_still_parameterized_in_manila_time(self):
-        sql, params = mod.build_cte(2, 'A02', 'negative', '30d', scope='approved_citizen')
+        sql, params = mod.build_cte(2, 'A02', 'negative', '30d')
         self.assertIn("AT TIME ZONE 'Asia/Manila'", sql)
         self.assertEqual(params, [2, '29 days', 'A02', 'negative', 'A02', 'negative'])
         self.assertEqual(sql.count('%s'), len(params))
 
-    def test_scope_configuration_defaults_safe(self):
-        with patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(mod.data_scope(), 'approved_citizen')
-        with patch.dict(os.environ, {'PUBLIC_INSIGHTS_INCLUDE_RESEARCH': 'true'}, clear=True):
-            self.assertEqual(mod.data_scope(), 'approved_citizen_and_research')
-
-    def test_preview_requires_verified_development_database(self):
-        env = {'PUBLIC_INSIGHTS_PREVIEW_RESEARCH': 'true', 'APP_ENV': 'development',
-               'DEV_PROJECT_REF': 'dev', 'PROD_PROJECT_REF': 'prod', 'DATABASE_URL': 'mock'}
-        params = {'user': 'postgres.dev', 'host': 'aws-0.pooler.supabase.com', 'port': '5432',
-                  'dbname': 'postgres', 'sslmode': 'require'}
-        with patch.dict(os.environ, env, clear=True), patch.object(mod, 'conninfo_to_dict', return_value=params):
-            self.assertEqual(mod.data_scope(), 'development_research_preview')
-            with patch.dict(os.environ, {'APP_ENV': 'production'}):
-                with self.assertRaises(HTTPException):
-                    mod.data_scope()
-            with patch.object(mod, 'conninfo_to_dict', return_value={**params, 'user': 'postgres.prod'}):
-                with self.assertRaises(HTTPException):
-                    mod.data_scope()
+    def test_approval_does_not_publish_unfinished_analysis(self):
+        self.approve(7)
+        self.assertEqual(self.eligible(), [1, 4])
+        self.db.conn.execute("UPDATE public.feedback_submissions SET analysis_status='completed' WHERE submission_id=7")
+        self.assertEqual(self.eligible(), [1, 4, 7])
 
 
 if __name__ == '__main__':
